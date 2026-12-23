@@ -2,7 +2,7 @@
 
 - Current Stage: Stage 1
 - Active Branch: feat/phase1-mvp
-- Last Verified Commit: PENDING Stage 0 checkpoint
+- Last Verified Commit: 7aa4626
 - CI Status: PENDING
 - Blocking Gate: NONE
 - Score Rounding Decimals: UNCONFIRMED (default candidate: 2)
@@ -19,7 +19,7 @@
 
 ## Open Notes / Decisions
 - Stage 0 validation passed: Ruff, license audit, Markdown em-dash scan, README details markup, and src AST silent-exception scan.
-- Stage 0 checkpoint commit and push are pending. Next stage is Stage 1.
+- Stage 0 checkpoint 7aa4626 was validated and pushed. Next stage is Stage 1.
 - The target allowlist starts empty. No PDB ID has been selected or embedded.
 - Python support is declared as >=3.11,<3.12; the current execution environment is Python 3.12.3, so it is outside the declared project range.
 - No benchmark counts, performance values, or PDB evidence are claimed as verified here.
