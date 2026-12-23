@@ -7,10 +7,14 @@ import importlib.metadata
 import re
 import sys
 import tomllib
+from collections import deque
 from pathlib import Path
 
+from packaging.markers import default_environment
+from packaging.requirements import InvalidRequirement, Requirement
+from packaging.utils import canonicalize_name
+
 PROJECT_FILE = Path(__file__).resolve().parents[1] / "pyproject.toml"
-PACKAGE_PATTERN = re.compile(r"^([A-Za-z0-9][A-Za-z0-9._-]*)")
 FORBIDDEN = re.compile(
     r"\b(?:AGPL|GPL)(?:[- ]?(?:v?\d+(?:\.\d+)?|only|or-later))?\b"
     r"|\bnon[- ]commercial\b|\bproprietary\b|\bcommercial use prohibited\b",
@@ -49,17 +53,65 @@ def license_allowed(value: str) -> bool:
     return any(marker in lowered for marker in ALLOWED_MARKERS)
 
 
-def declared_dependencies() -> list[str]:
+def declared_dependencies() -> list[Requirement]:
     with PROJECT_FILE.open("rb") as handle:
         project = tomllib.load(handle)
     requirements = project.get("project", {}).get("dependencies", [])
-    names: list[str] = []
-    for requirement in requirements:
-        match = PACKAGE_PATTERN.match(requirement)
-        if match is None:
-            raise ValueError(f"Cannot parse dependency declaration: {requirement}")
-        names.append(match.group(1))
-    return names
+    try:
+        return [Requirement(requirement) for requirement in requirements]
+    except InvalidRequirement as error:
+        raise ValueError(f"Cannot parse dependency declaration: {error}") from error
+
+
+def requirement_is_active(requirement: Requirement, parent_extras: tuple[str, ...]) -> bool:
+    if requirement.marker is None:
+        return True
+    environment = default_environment()
+    return any(
+        requirement.marker.evaluate({**environment, "extra": extra})
+        for extra in ("", *parent_extras)
+    )
+
+
+def dependency_closure(
+    roots: list[Requirement],
+) -> tuple[list[tuple[str, str]], list[str]]:
+    pending: deque[tuple[Requirement, tuple[str, ...]]] = deque(
+        (requirement, ()) for requirement in roots
+    )
+    visited: set[tuple[str, tuple[str, ...]]] = set()
+    audited: dict[str, tuple[str, str]] = {}
+    rejected: list[str] = []
+
+    while pending:
+        requirement, marker_extras = pending.popleft()
+        if not requirement_is_active(requirement, marker_extras):
+            continue
+        name = canonicalize_name(requirement.name)
+        selected_extras = tuple(sorted(requirement.extras))
+        state = (name, selected_extras)
+        if state in visited:
+            continue
+        visited.add(state)
+
+        try:
+            distribution = importlib.metadata.distribution(requirement.name)
+        except importlib.metadata.PackageNotFoundError:
+            rejected.append(f"{requirement.name}: required dependency is not installed")
+            continue
+
+        license_value = normalized_license(distribution.metadata)
+        audited[name] = (requirement.name, license_value)
+        for raw_requirement in distribution.requires or []:
+            try:
+                child = Requirement(raw_requirement)
+            except InvalidRequirement:
+                rejected.append(f"{requirement.name}: unparseable dependency metadata")
+                continue
+            if requirement_is_active(child, selected_extras):
+                pending.append((child, selected_extras))
+
+    return list(audited.values()), rejected
 
 
 def main() -> int:
@@ -68,26 +120,22 @@ def main() -> int:
         print("License audit passed: no declared runtime dependencies")
         return 0
 
-    rejected: list[str] = []
-    for name in dependencies:
-        try:
-            distribution = importlib.metadata.distribution(name)
-        except importlib.metadata.PackageNotFoundError:
-            print(f"{name}: not installed, license cannot be verified")
-            rejected.append(name)
-            continue
-        license_value = normalized_license(distribution.metadata)
+    audited, rejected = dependency_closure(dependencies)
+    for name, license_value in sorted(audited):
         if license_allowed(license_value):
             print(f"{name}: allowed license metadata found")
         else:
             shown = license_value or "unknown"
             print(f"{name}: blocked or unverified license metadata: {shown}")
-            rejected.append(name)
+            rejected.append(f"{name}: blocked or unverified license metadata")
+
+    for message in rejected:
+        print(message)
 
     if rejected:
-        print(f"License audit failed for {len(rejected)} declared dependency/dependencies")
+        print(f"License audit failed for {len(rejected)} dependency issue(s)")
         return 1
-    print("License audit passed")
+    print(f"License audit passed for {len(audited)} installed runtime dependencies")
     return 0
 
 
