@@ -1,17 +1,17 @@
 # DockSeal Execution Status
 
-- Current Stage: Stage 3
+- Current Stage: Stage 4
 - Active Branch: feat/phase1-mvp
-- Last Verified Commit: 053dc27
-- CI Status: GREEN
+- Last Verified Commit: Stage 2 code commit 053dc27; Stage 3 checkpoint pending
+- CI Status: GREEN (Stage 2 code commit 053dc27); Stage 3 CI pending push
 - Blocking Gate: NONE
-- Score Rounding Decimals: UNCONFIRMED (default candidate: 2)
+- Score Rounding Decimals: 2 (verified: all 50 Vina REMARK values use 3 decimal places)
 
 ## Stage Checklist
 - [x] Stage 0: Bootstrap & Hygiene
 - [x] Stage 1: Fail-Closed Core Contract
 - [x] Stage 2: GitHub Actions CI & Security Gate
-- [ ] Stage 3: Environment Pinning & Tiny Vertical Slice
+- [x] Stage 3: Environment Pinning & Tiny Vertical Slice
 - [ ] Stage 4: Determinism & Thread-Count Experiment
 - [ ] Stage 5: Phase 1 Grading (TP53 & ESR_antago)
 - [ ] Stage 6: Phase 2 Auto-Gate (Worker Pool, Cache, Reranker)
@@ -22,7 +22,12 @@
 - Stage 0 checkpoint 7aa4626 was validated and pushed.
 - Stage 1 validated separate process exit codes and eight ligand failure reasons, default-deny security, manifest schema fields, SQLite WAL schema, and conservation checks. Focused core-contract and CLI checks passed.
 - Stage 1 checkpoint 37e4f8d was validated and pushed.
-- Stage 2 local checks passed with 20 tests. GitHub Actions run 51373157934 completed successfully for commit 053dc27. Next stage is Stage 3.
-- The target allowlist starts empty. No PDB ID has been selected or embedded.
-- Python support is declared as >=3.11,<3.12; the current execution environment is Python 3.12.3, so it is outside the declared project range.
-- No benchmark counts, performance values, or PDB evidence are claimed as verified here.
+- Stage 2 local checks passed with 20 tests. GitHub Actions run 51373157934 completed successfully for commit 053dc27. Status checkpoint 10af063 was pushed; it updates documentation only.
+- Stage 3 allowlists only ESR_antago using official RCSB 3ERT, human ERα antagonist OHT pocket, protein chain A, 1.90 Å resolution. Box center is the mean of 29 OHT atom coordinates in the official 3ERT PDB; the allowlist pins both prepared receptor hashes.
+- Host Python is 3.12.3. A uv-managed Python 3.11.16 installation succeeded for Stage 3.
+- Stage 3 dependency trial installed RDKit 2026.9.3, Dimorphite-DL 2.1.0, Meeko 0.7.1, Vina 1.2.7, PoseBusters 0.6.5, SciPy 1.17.1, and PyYAML 6.0.5. scikit-learn remains excluded until Phase 2.
+- The initial SciPy/Gemmi license gate was resolved under owner authorization using exact package/version/metadata fingerprints; standalone GPL packages remain blocked. Audit sources: https://meeko.readthedocs.io/en/release-doc/installation.html ; https://pypi.org/project/scipy/1.17.1/ ; https://pypi.org/project/gemmi/0.7.5/ ; https://github.com/project-gemmi/gemmi/blob/master/LICENSE.txt ; https://github.com/scipy/scipy/blob/main/LICENSE.txt
+- Stage 3 completed on the pinned Python 3.11.16 environment. The official LIT-PCBA archive SHA-256 is `93467a5b2a51d303ae7a5e84aa66aae7f371e0502adb006d24aa68905b2b9a7d`; official RCSB 3ERT coordinate SHA-256 is `9810b43b6956ef1d85d0e3760a1c24189d58f0ea956820927549b56e7f44b5f3`. Sources: https://drugdesign.unistra.fr/LIT-PCBA/ ; https://www.rcsb.org/structure/3ERT ; https://files.rcsb.org/download/3ERT.pdb
+- Tiny run `/tmp/dockseal_tiny` exited 0 and `dockseal verify` passed. Counts: input 50, prep success 50, prep failure 0, docking success 50, docking failure 0, PoseBusters flagged 1. Four required JSON artifacts and 50 PDBQT/SDF poses were generated; conservation holds. The flagged ligand `active_008_144204498` failed `minimum_distance_to_protein` and is excluded from scoring; 49 records are ranking eligible.
+- Tiny-only metrics on those 49 eligible records: EF1 2.0417, EF5 1.0208, ROC-AUC 0.6283, BEDROC alpha 20 0.6852, score/MW Pearson -0.5970, Null-1 MW EF1 2.0417, Null-2 Morgan Tanimoto EF1 0.0. Null-2 evaluates 48 records because its selected known active reference is excluded. These are smoke-benchmark results, not full-target grading.
+- Stage 3 local checks passed: Ruff, 51 tests, license audit for 17 runtime dependencies, em-dash scan, silent-exception scan, and lockfile check. Dockerfile build was not run because Docker and Podman are not installed in this sandbox.

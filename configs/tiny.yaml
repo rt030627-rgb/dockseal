@@ -1,0 +1,11 @@
+# Reproducible Stage 3 smoke benchmark from official LIT-PCBA ESR_antago labels.
+target_id: ESR_antago
+global_seed: 42
+ligand_count: 50
+timeout_seconds: 300
+exhaustiveness: 8
+num_modes: 9
+files:
+  ligands: data/stage3_tiny/ligands.json
+  receptor_pdb: data/stage3_tiny/receptor_chainA.pdb
+  receptor_pdbqt: data/stage3_tiny/receptor.pdbqt

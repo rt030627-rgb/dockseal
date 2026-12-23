@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import importlib.metadata
 import re
 import sys
@@ -30,6 +31,27 @@ ALLOWED_MARKERS = (
     "psf",
 )
 
+# Owner-authorized, package-specific exceptions on 2026-12-24.
+# Keep the global license allowlist unchanged. Each exception requires an exact
+# package name, version, and installed license-metadata SHA-256. Any metadata or
+# version change falls back to the normal fail-closed policy.
+PACKAGE_LICENSE_EXCEPTIONS: dict[str, dict[str, str]] = {
+    "scipy": {
+        "version": "1.17.1",
+        "metadata_sha256": "1b378d17851bc487bddae67bf9b2c26aff2ec64fa532dd54c1b7493af5585b8e",
+        "reason": (
+            "owner-authorized SciPy 1.17.1 only: BSD-3-Clause package metadata, "
+            "GPL-3.0-or-later WITH GCC-exception-3.1 runtime, and LGPL-2.1-or-later "
+            "bundled libquadmath notice"
+        ),
+    },
+    "gemmi": {
+        "version": "0.7.5",
+        "metadata_sha256": "0eec76ef41999889cf69b6ad744f86f332f0c66dbe80d556c394fe23231f8caf",
+        "reason": "owner-authorized Gemmi 0.7.5 MPL-2.0 as an unmodified external dependency only",
+    },
+}
+
 
 def normalized_license(metadata: importlib.metadata.PackageMetadata) -> str:
     expression = metadata.get("License-Expression", "")
@@ -51,6 +73,22 @@ def license_allowed(value: str) -> bool:
     if "general public license" in lowered:
         return False
     return any(marker in lowered for marker in ALLOWED_MARKERS)
+
+
+def package_license_decision(name: str, version: str, value: str) -> tuple[bool, str]:
+    canonical_name = canonicalize_name(name)
+    exception = PACKAGE_LICENSE_EXCEPTIONS.get(canonical_name)
+    if exception is None:
+        allowed = license_allowed(value)
+        detail = "allowed license metadata found" if allowed else "blocked or unverified license metadata"
+        return allowed, detail
+
+    if version != exception["version"]:
+        return False, f"package exception requires version {exception['version']}, found {version}"
+    metadata_hash = hashlib.sha256(value.encode("utf-8")).hexdigest()
+    if metadata_hash != exception["metadata_sha256"]:
+        return False, "package exception license metadata fingerprint does not match"
+    return True, f"explicit package/version exception: {exception['reason']}"
 
 
 def declared_dependencies() -> list[Requirement]:
@@ -75,12 +113,12 @@ def requirement_is_active(requirement: Requirement, parent_extras: tuple[str, ..
 
 def dependency_closure(
     roots: list[Requirement],
-) -> tuple[list[tuple[str, str]], list[str]]:
+) -> tuple[list[tuple[str, str, str, str]], list[str]]:
     pending: deque[tuple[Requirement, tuple[str, ...]]] = deque(
         (requirement, ()) for requirement in roots
     )
     visited: set[tuple[str, tuple[str, ...]]] = set()
-    audited: dict[str, tuple[str, str]] = {}
+    audited: dict[str, tuple[str, str, str]] = {}
     rejected: list[str] = []
 
     while pending:
@@ -101,7 +139,7 @@ def dependency_closure(
             continue
 
         license_value = normalized_license(distribution.metadata)
-        audited[name] = (requirement.name, license_value)
+        audited[name] = (requirement.name, distribution.version, license_value)
         for raw_requirement in distribution.requires or []:
             try:
                 child = Requirement(raw_requirement)
@@ -111,7 +149,8 @@ def dependency_closure(
             if requirement_is_active(child, selected_extras):
                 pending.append((child, selected_extras))
 
-    return list(audited.values()), rejected
+    records = [(name, *details) for name, details in sorted(audited.items())]
+    return records, rejected
 
 
 def main() -> int:
@@ -121,13 +160,14 @@ def main() -> int:
         return 0
 
     audited, rejected = dependency_closure(dependencies)
-    for name, license_value in sorted(audited):
-        if license_allowed(license_value):
-            print(f"{name}: allowed license metadata found")
+    for canonical_name, display_name, version, license_value in audited:
+        allowed, detail = package_license_decision(canonical_name, version, license_value)
+        if allowed:
+            print(f"{display_name}=={version}: {detail}")
         else:
             shown = license_value or "unknown"
-            print(f"{name}: blocked or unverified license metadata: {shown}")
-            rejected.append(f"{name}: blocked or unverified license metadata")
+            print(f"{display_name}=={version}: blocked or unverified license metadata: {shown}")
+            rejected.append(f"{canonical_name}: {detail}")
 
     for message in rejected:
         print(message)

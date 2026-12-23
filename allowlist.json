@@ -1,5 +1,27 @@
 {
   "schema_version": "1.0.0",
   "allowlist_id": "academic-safe-targets-v1",
-  "targets": []
+  "targets": [
+    {
+      "target_id": "ESR_antago",
+      "pdb_id": "3ERT",
+      "protein_chain": "A",
+      "description": "Public LIT-PCBA ESR_antago benchmark fixture using human estrogen receptor alpha antagonist binding pocket.",
+      "dataset": "LIT-PCBA ESR_antago",
+      "ligand_code": "OHT",
+      "ligand_name": "4-hydroxytamoxifen",
+      "ligand_auth_chain": "A",
+      "ligand_residue_number": 600,
+      "resolution_angstrom": 1.90,
+      "box_center": [31.57455172413793, -1.5903793103448274, 25.599482758620688],
+      "box_size": [20.0, 20.0, 20.0],
+      "box_center_method": "Arithmetic mean of the 29 official RCSB 3ERT OHT HETATM coordinates for auth chain A, residue 600.",
+      "rcsb_entry_url": "https://www.rcsb.org/structure/3ERT",
+      "rcsb_coordinate_url": "https://files.rcsb.org/download/3ERT.pdb",
+      "lit_pcba_url": "https://drugdesign.unistra.fr/LIT-PCBA/",
+      "rcsb_coordinate_sha256": "9810b43b6956ef1d85d0e3760a1c24189d58f0ea956820927549b56e7f44b5f3",
+      "receptor_pdb_sha256": "f82ed6f6d3d97e40bbe59e6a0c33561759560fb8a543935674729d1972aaff78",
+      "receptor_pdbqt_sha256": "68cf52699b2fda8c493919bf1ece9e25b2925ede5a066f198ea2dbcd1bb44b0c"
+    }
+  ]
 }

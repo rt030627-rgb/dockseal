@@ -4,15 +4,21 @@ from __future__ import annotations
 
 import argparse
 import json
-import re
 import sys
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
+import yaml
+
 from dockseal.exit_codes import ProcessExitCode
-from dockseal.manifest import EnvironmentMismatchError, ManifestValidationError, validate_manifest
+from dockseal.manifest import (
+    EnvironmentMismatchError,
+    ManifestValidationError,
+    verify_lockfile_versions,
+)
 from dockseal.security import ConfigurationError, SecurityDeniedError, authorize_target
+from dockseal.verification import RunVerificationError, verify_run_artifacts
 
 
 class ExitCodeArgumentParser(argparse.ArgumentParser):
@@ -22,69 +28,57 @@ class ExitCodeArgumentParser(argparse.ArgumentParser):
         self.exit(int(ProcessExitCode.CONFIG_INVALID), f"error: {message}\n")
 
 
-def parse_target_id(config_path: Path) -> str:
+def load_config(config_path: Path) -> dict[str, Any]:
     try:
         content = config_path.read_text(encoding="utf-8")
-    except FileNotFoundError as error:
-        raise ConfigurationError(f"Configuration file does not exist: {config_path}") from error
-    except OSError as error:
-        raise ConfigurationError(f"Cannot read configuration file: {config_path}") from error
-
-    if config_path.suffix.lower() == ".json":
-        try:
-            config: Any = json.loads(content)
-        except json.JSONDecodeError as error:
-            raise ConfigurationError(f"Configuration file is not valid JSON: {config_path}") from error
-        if not isinstance(config, dict):
-            raise ConfigurationError("Configuration root must be an object")
-        target_id = config.get("target_id")
-    else:
-        target_id = None
-        for line in content.splitlines():
-            match = re.match(r"^\s*target_id\s*:\s*(.*?)\s*(?:#.*)?$", line)
-            if match is not None:
-                target_id = match.group(1).strip().strip("\"'")
-                break
-
+        config = json.loads(content) if config_path.suffix.lower() == ".json" else yaml.safe_load(content)
+    except (OSError, json.JSONDecodeError, yaml.YAMLError) as error:
+        raise ConfigurationError(f"Cannot read configuration: {error}") from error
+    if not isinstance(config, dict):
+        raise ConfigurationError("Configuration root must be an object")
+    target_id = config.get("target_id")
     if not isinstance(target_id, str) or not target_id.strip():
         raise ConfigurationError("Configuration must define a non-empty target_id")
-    return target_id
+    return config
 
 
-def run_preflight(config_path: Path) -> int:
-    target_id = parse_target_id(config_path)
-    authorize_target(target_id)
-    print("Security gate passed; execution pipeline is not implemented in this stage", file=sys.stderr)
-    return int(ProcessExitCode.CONFIG_INVALID)
+def parse_target_id(config_path: Path) -> str:
+    return load_config(config_path)["target_id"]
+
+
+def run_preflight(config_path: Path, output: Path | None = None, cpu: int = 1) -> int:
+    config = load_config(config_path)
+    target = authorize_target(config["target_id"])
+    if output is None:
+        raise ConfigurationError("--out is required for an authorized run")
+    if cpu < 1:
+        raise ConfigurationError("--cpu must be a positive integer")
+    from dockseal.pipeline import run_pipeline
+    return run_pipeline(config, target, output, cpu)
 
 
 def verify_run_directory(run_dir: Path) -> int:
-    manifest_path = run_dir / "run_manifest.json"
-    try:
-        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    except FileNotFoundError as error:
-        raise ConfigurationError(f"Run manifest is missing: {manifest_path}") from error
-    except OSError as error:
-        raise ConfigurationError(f"Cannot read run manifest: {manifest_path}") from error
-    except json.JSONDecodeError as error:
-        raise ConfigurationError(f"Run manifest is not valid JSON: {manifest_path}") from error
-    if not isinstance(manifest, dict):
-        raise ManifestValidationError("Run manifest root must be an object")
-    validate_manifest(manifest)
-    print(f"Run manifest verified: {manifest_path}")
+    from dockseal.environment import verify_locked_environment
+
+    manifest = verify_run_artifacts(run_dir)
+    expected = manifest.get("environment", {}).get("installed_versions")
+    if not isinstance(expected, dict):
+        raise ManifestValidationError("Manifest does not record installed_versions")
+    actual = verify_locked_environment(Path(__file__).resolve().parents[2])
+    verify_lockfile_versions(expected, actual)
+    print(f"Run artifacts and locked environment verified: {run_dir}")
     return int(ProcessExitCode.OK)
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = ExitCodeArgumentParser(prog="dockseal", description="Reproducible benchmark pipeline")
     subparsers = parser.add_subparsers(dest="command", required=True)
-
     run_parser = subparsers.add_parser("run", help="authorize and run a benchmark configuration")
     run_parser.add_argument("--config", required=True, type=Path)
-
-    verify_parser = subparsers.add_parser("verify", help="validate a run manifest")
+    run_parser.add_argument("--out", type=Path)
+    run_parser.add_argument("--cpu", type=int, default=1)
+    verify_parser = subparsers.add_parser("verify", help="validate a run manifest and artifacts")
     verify_parser.add_argument("--run-dir", required=True, type=Path)
-
     repro_parser = subparsers.add_parser("verify-repro", help="compare two completed run directories")
     repro_parser.add_argument("--ref", required=True, type=Path)
     repro_parser.add_argument("--cand", required=True, type=Path)
@@ -96,7 +90,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         if args.command == "run":
-            return run_preflight(args.config)
+            return run_preflight(args.config, args.out, args.cpu)
         if args.command == "verify":
             return verify_run_directory(args.run_dir)
         print("verify-repro is not implemented in this stage", file=sys.stderr)
@@ -104,13 +98,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     except SecurityDeniedError as error:
         print(str(error), file=sys.stderr)
         return int(ProcessExitCode.SECURITY_DENIED)
-    except ConfigurationError as error:
-        print(str(error), file=sys.stderr)
-        return int(ProcessExitCode.CONFIG_INVALID)
     except EnvironmentMismatchError as error:
         print(str(error), file=sys.stderr)
         return int(ProcessExitCode.ENVIRONMENT_MISMATCH)
-    except ManifestValidationError as error:
+    except (ConfigurationError, ManifestValidationError, RunVerificationError, ValueError) as error:
         print(str(error), file=sys.stderr)
         return int(ProcessExitCode.CONFIG_INVALID)
 

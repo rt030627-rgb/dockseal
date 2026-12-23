@@ -8,7 +8,23 @@ version = "0.1.0"
 description = "A reproducible, fail-closed virtual-screening benchmark pipeline"
 readme = "README.md"
 requires-python = ">=3.11,<3.12"
-dependencies = []
+# RDKit, Dimorphite-DL, Vina, and PoseBusters pins match the plan's verified
+# Python 3.11-compatible releases; Meeko 0.7.1 is retained for the tested
+# MoleculePreparation and PDBQTWriterLegacy integration instead of its newer API.
+# SciPy 1.17.1 and Gemmi 0.7.5 are Meeko runtime requirements. Their exact,
+# owner-authorized license exceptions are documented in THIRD_PARTY_NOTICES.md
+# and fingerprint-checked by scripts/audit_licenses.py; no global license class is added.
+dependencies = [
+    "dimorphite-dl==2.1.0",
+    "gemmi==0.7.5",
+    "meeko==0.7.1",
+    "pandas==3.1.2",
+    "posebusters==0.6.5",
+    "pyyaml==6.0.5",
+    "rdkit==2026.9.3",
+    "scipy==1.17.1",
+    "vina==1.2.7",
+]
 
 [project.scripts]
 dockseal = "dockseal.cli:main"
