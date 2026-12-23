@@ -1,9 +1,9 @@
 # DockSeal Execution Status
 
-- Current Stage: Stage 4
+- Current Stage: Stage 5
 - Active Branch: feat/phase1-mvp
-- Last Verified Commit: CI test import fix 7f300d3 (local checks passed); workflow lock pin is being validated
-- CI Status: Run 51397537258 failed because runner setuptools 79.0.1 differs from uv.lock 84.2.1; import failure is resolved
+- Last Verified Commit: 9fbc277 (CI green; Stage 4 results validated, report checkpoint pending)
+- CI Status: GREEN (GitHub Actions run 51399489181 on 9fbc277)
 - Blocking Gate: NONE
 - Score Rounding Decimals: 2 (verified: all 50 Vina REMARK values use 3 decimal places)
 
@@ -12,7 +12,7 @@
 - [x] Stage 1: Fail-Closed Core Contract
 - [x] Stage 2: GitHub Actions CI & Security Gate
 - [x] Stage 3: Environment Pinning & Tiny Vertical Slice
-- [ ] Stage 4: Determinism & Thread-Count Experiment
+- [x] Stage 4: Determinism & Thread-Count Experiment
 - [ ] Stage 5: Phase 1 Grading (TP53 & ESR_antago)
 - [ ] Stage 6: Phase 2 Auto-Gate (Worker Pool, Cache, Reranker)
 - [ ] Stage 7: Release Hygiene & Post-1 Evidence Pack
@@ -31,4 +31,6 @@
 - Tiny run `/tmp/dockseal_tiny` exited 0 and `dockseal verify` passed. Code checkpoint `47cd873` was pushed to `feat/phase1-mvp`. Counts: input 50, prep success 50, prep failure 0, docking success 50, docking failure 0, PoseBusters flagged 1. Four required JSON artifacts and 50 PDBQT/SDF poses were generated; conservation holds. The flagged ligand `active_008_144204498` failed `minimum_distance_to_protein` and is excluded from scoring; 49 records are ranking eligible.
 - Tiny-only metrics on those 49 eligible records: EF1 2.0417, EF5 1.0208, ROC-AUC 0.6283, BEDROC alpha 20 0.6852, score/MW Pearson -0.5970, Null-1 MW EF1 2.0417, Null-2 Morgan Tanimoto EF1 0.0. Null-2 evaluates 48 records because its selected known active reference is excluded. These are smoke-benchmark results, not full-target grading.
 - Stage 3 local checks passed: Ruff, 51 tests, license audit for 17 runtime dependencies, em-dash scan, silent-exception scan, and lockfile check. Dockerfile build was not run because Docker and Podman are not installed in this sandbox.
-- GitHub Actions runs 51387477819 and 51387650406 failed while collecting `tests/test_license_audit.py` because the pytest console entry point did not make the repository root importable as `scripts`. Commit `7f300d3` changed the test to load `scripts/audit_licenses.py` by file path; local console-entrypoint pytest passes all 51 tests. Run 51397537258 no longer had the import failure and passed 50 tests, but `test_current_active_environment_is_locked` found runner setuptools 79.0.1 while `uv.lock` pins 84.2.1. The workflow install command now pins setuptools 84.2.1; local checks and a new CI run are pending.
+- Stage 4 passed on Linux x86_64, Python 3.11.16, Vina 1.2.7, seed 42. CPU1_A reused the Stage 3 run, CPU1_B and CPU4 were new executions; all three `dockseal verify` checks passed with 50 inputs, 50 prep successes, 50 dock successes, and one PoseBusters exclusion.
+- CPU1_A and CPU1_B normalized manifests and JSONL matched; normalized JSONL SHA-256 is `3748e5c5c0ca24e9b5571142e33a3a9322a4a54190e26200007e5f2c7cc3b381`. CPU1_A versus CPU4 had 50/50 exact score matches, maximum difference 0 kcal/mol, byte-identical PDBQT and SDF poses 50/50 each, and the same top 1% ligand with zero set changes. Full report: `docs/determinism-report.md`.
+- GitHub Actions runs 51387477819 and 51387650406 failed because the pytest console entry point could not import `scripts` in `tests/test_license_audit.py`. Commit `7f300d3` switched the test to file-path module loading. Run 51397537258 passed 50 tests but found runner setuptools 79.0.1 versus `uv.lock` 84.2.1. Commit `9fbc277` pins setuptools 84.2.1 in the CI install step; run 51399489181 passed Ruff, all 51 tests, silent-exception scan, Markdown scan, and license audit.
