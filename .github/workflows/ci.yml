@@ -25,7 +25,7 @@ jobs:
           python-version: "3.11"
           cache: pip
       - name: Install project and verification tools
-        run: python -m pip install -e . pytest ruff packaging
+        run: python -m pip install -e . pytest ruff packaging "setuptools==84.2.1"
       - name: Ruff
         run: ruff check .
       - name: Unit tests

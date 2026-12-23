@@ -2,8 +2,8 @@
 
 - Current Stage: Stage 4
 - Active Branch: feat/phase1-mvp
-- Last Verified Commit: Stage 3 code commit 47cd873 (local checks passed)
-- CI Status: Stage 3 CI failed twice during license-test collection; test import fix is ready for rerun
+- Last Verified Commit: CI test import fix 7f300d3 (local checks passed); workflow lock pin is being validated
+- CI Status: Run 51397537258 failed because runner setuptools 79.0.1 differs from uv.lock 84.2.1; import failure is resolved
 - Blocking Gate: NONE
 - Score Rounding Decimals: 2 (verified: all 50 Vina REMARK values use 3 decimal places)
 
@@ -31,4 +31,4 @@
 - Tiny run `/tmp/dockseal_tiny` exited 0 and `dockseal verify` passed. Code checkpoint `47cd873` was pushed to `feat/phase1-mvp`. Counts: input 50, prep success 50, prep failure 0, docking success 50, docking failure 0, PoseBusters flagged 1. Four required JSON artifacts and 50 PDBQT/SDF poses were generated; conservation holds. The flagged ligand `active_008_144204498` failed `minimum_distance_to_protein` and is excluded from scoring; 49 records are ranking eligible.
 - Tiny-only metrics on those 49 eligible records: EF1 2.0417, EF5 1.0208, ROC-AUC 0.6283, BEDROC alpha 20 0.6852, score/MW Pearson -0.5970, Null-1 MW EF1 2.0417, Null-2 Morgan Tanimoto EF1 0.0. Null-2 evaluates 48 records because its selected known active reference is excluded. These are smoke-benchmark results, not full-target grading.
 - Stage 3 local checks passed: Ruff, 51 tests, license audit for 17 runtime dependencies, em-dash scan, silent-exception scan, and lockfile check. Dockerfile build was not run because Docker and Podman are not installed in this sandbox.
-- GitHub Actions runs 51387477819 and 51387650406 both failed while collecting `tests/test_license_audit.py`: the pytest console entry point did not make the repository root importable as `scripts`. The test now loads `scripts/audit_licenses.py` by file path, and the console-entrypoint pytest invocation passes all 51 tests locally. CI rerun is pending.
+- GitHub Actions runs 51387477819 and 51387650406 failed while collecting `tests/test_license_audit.py` because the pytest console entry point did not make the repository root importable as `scripts`. Commit `7f300d3` changed the test to load `scripts/audit_licenses.py` by file path; local console-entrypoint pytest passes all 51 tests. Run 51397537258 no longer had the import failure and passed 50 tests, but `test_current_active_environment_is_locked` found runner setuptools 79.0.1 while `uv.lock` pins 84.2.1. The workflow install command now pins setuptools 84.2.1; local checks and a new CI run are pending.
