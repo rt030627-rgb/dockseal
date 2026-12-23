@@ -9,7 +9,15 @@ from typing import Any
 
 from dockseal.exit_codes import ProcessExitCode
 
-DEFAULT_ALLOWLIST = Path(__file__).resolve().parents[2] / "allowlist.json"
+
+def default_allowlist_path() -> Path:
+    source_path = Path(__file__).resolve().parents[2] / "allowlist.json"
+    if source_path.is_file():
+        return source_path
+    return Path.cwd() / "allowlist.json"
+
+
+DEFAULT_ALLOWLIST = default_allowlist_path()
 RESTRICTED_TERMS = re.compile(
     r"\b(?:pathogen|pathogenic|virulence|toxin|toxins|controlled\s+drug|"
     r"controlled\s+substance|narcotic)\b",

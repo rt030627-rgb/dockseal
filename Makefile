@@ -6,7 +6,7 @@ lint:
 	python3 scripts/check_no_emdash.py
 
 test:
-	python3 -m pytest -q
+	PYTHONPATH=src python3 -m pytest -q
 
 audit:
 	python3 scripts/audit_licenses.py

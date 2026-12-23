@@ -1,0 +1,38 @@
+name: DockSeal CI
+
+on:
+  push:
+    branches:
+      - main
+      - "feat/**"
+  pull_request:
+    branches:
+      - main
+      - "feat/**"
+
+permissions:
+  contents: read
+
+jobs:
+  quality-and-safety:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install project and verification tools
+        run: python -m pip install -e . pytest ruff packaging
+      - name: Ruff
+        run: ruff check .
+      - name: Unit tests
+        run: pytest -q
+      - name: Silent-exception AST scan
+        run: python scripts/check_no_silent_except.py src/
+      - name: Markdown character scan
+        run: python scripts/check_no_emdash.py
+      - name: Core dependency license audit
+        run: python scripts/audit_licenses.py
