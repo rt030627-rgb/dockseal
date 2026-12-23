@@ -2,7 +2,7 @@
 
 - Current Stage: Stage 5
 - Active Branch: feat/phase1-mvp
-- Last Verified Commit: 9fbc277 (CI green; Stage 4 results validated, report checkpoint pending)
+- Last Verified Commit: b7e745f (Stage 4 report checkpoint; local gates passed)
 - CI Status: GREEN (GitHub Actions run 51399489181 on 9fbc277)
 - Blocking Gate: NONE
 - Score Rounding Decimals: 2 (verified: all 50 Vina REMARK values use 3 decimal places)
