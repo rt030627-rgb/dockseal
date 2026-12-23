@@ -1,0 +1,25 @@
+# DockSeal Execution Status
+
+- Current Stage: Stage 1
+- Active Branch: feat/phase1-mvp
+- Last Verified Commit: PENDING Stage 0 checkpoint
+- CI Status: PENDING
+- Blocking Gate: NONE
+- Score Rounding Decimals: UNCONFIRMED (default candidate: 2)
+
+## Stage Checklist
+- [x] Stage 0: Bootstrap & Hygiene
+- [ ] Stage 1: Fail-Closed Core Contract
+- [ ] Stage 2: GitHub Actions CI & Security Gate
+- [ ] Stage 3: Environment Pinning & Tiny Vertical Slice
+- [ ] Stage 4: Determinism & Thread-Count Experiment
+- [ ] Stage 5: Phase 1 Grading (TP53 & ESR_antago)
+- [ ] Stage 6: Phase 2 Auto-Gate (Worker Pool, Cache, Reranker)
+- [ ] Stage 7: Release Hygiene & Post-1 Evidence Pack
+
+## Open Notes / Decisions
+- Stage 0 validation passed: Ruff, license audit, Markdown em-dash scan, README details markup, and src AST silent-exception scan.
+- Stage 0 checkpoint commit and push are pending. Next stage is Stage 1.
+- The target allowlist starts empty. No PDB ID has been selected or embedded.
+- Python support is declared as >=3.11,<3.12; the current execution environment is Python 3.12.3, so it is outside the declared project range.
+- No benchmark counts, performance values, or PDB evidence are claimed as verified here.
