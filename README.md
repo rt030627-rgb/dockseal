@@ -14,7 +14,7 @@ DockSeal은 공개된 구조생물학 자료와 물리 기반 도킹 도구를 �
 - 재개 결과는 불변 세대 디렉터리에 기록한 뒤 단일 활성 포인터로 게시합니다. 분자량 Null-1은 내림차순이며, ROC-AUC도 점수를 소수 둘째 자리로 반올림한 뒤 동점을 비교합니다.
 - 허용 목록은 패키지 리소스에서 읽고, 타겟, 구조, chain, 박스, 수용체 및 데이터셋 digest를 함께 고정합니다.
 
-세부 계약, 측정된 한계, Stage 5 재계산 값은 [Stage H0 문서](docs/stage-h0.md)와 [비원본 Stage 5 영수증](docs/stage5-human-pack-receipt.json)을 참고하세요. H1의 인간용 export와 H2의 교체형 팩은 구현되었으며, H3 Colab 노트북은 아직 구현하지 않았습니다.
+세부 계약, 측정된 한계, Stage 5 재계산 값은 [Stage H0 문서](docs/stage-h0.md)와 [비원본 Stage 5 영수증](docs/stage5-human-pack-receipt.json)을 참고하세요. H1의 인간용 export와 H2의 교체형 팩에 이어 H3 Colab 노트북([notebooks/dockseal_colab_pack_runner.ipynb](notebooks/dockseal_colab_pack_runner.ipynb))과 캐시 스냅샷 복구 지원도 구현했습니다. 실제 Colab/GPU 런타임 실행 검증은 아직 하지 않았습니다. ARM64 교차 아키텍처 테스트와 Docker 빌드도 미실행이며, CI에는 `ruff format --check` 게이트가 포함되지 않습니다. 자세한 내용은 [STATUS.md](STATUS.md)를 참고하세요.
 
 ## 설계 원칙
 
