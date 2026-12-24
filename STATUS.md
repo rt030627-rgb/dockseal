@@ -1,10 +1,10 @@
 # DockSeal Execution Status
 
-- Current Stage: Stage H0 core hardening, local gates passed; checkpoint and remote CI pending
+- Current Stage: Stage H0 complete; H1, H2, and H3 not started
 - Active Branch: feat/human-friendly-packs
-- Last Verified Commit: H0 code checkpoint pending; base `efa6fc1` on `feat/phase2-parallel-rerank`
-- CI Status: PENDING for H0; local validation passed
-- Blocking Gate: NONE locally; remote CI follows the checkpoint push
+- Last Verified Commit: `7691195f8b11c05c1d59eb956059ccfd2ff2feed` (H0 code checkpoint)
+- CI Status: GREEN, GitHub Actions run `51594559607` for the H0 code checkpoint
+- Blocking Gate: NONE
 - Score Rounding Decimals: 2; ROC-AUC rounds pair scores before comparison and gives half credit to ties
 
 ## Stage Checklist
@@ -16,7 +16,7 @@
 - [x] Stage 5: Phase 1 Grading (TP53 & ESR_antago)
 - [x] Stage 6: Phase 2 Auto-Gate (Worker Pool, Cache, Reranker)
 - [x] Stage 7: Release Hygiene & Post-1 Evidence Pack
-- [x] Stage H0: Core hardening and local verification; remote CI pending
+- [x] Stage H0: Core hardening, local gates, and GitHub Actions run `51594559607`
 - [ ] Stage H1: Not started
 - [ ] Stage H2: Not started
 - [ ] Stage H3: Not started
@@ -31,7 +31,7 @@
 - Corrected Null-1(MW) EF1: TP53 `1.726165254237288` (3,259 eligible, 59 eligible actives, cutoff 32, 1 active hit); ESR_antago `0.0` (3,636 eligible, 83 eligible actives, cutoff 36, 0 active hits). Both were recomputed with the H0 metric implementation from the retained Stage 5 outputs.
 - Non-raw evidence receipt: `docs/stage5-human-pack-receipt.json`. H0 contracts and known limits: `docs/stage-h0.md`. README entry point: `README.md`.
 - The Makefile timeout is `DEMO_TINY_TIMEOUT_S=900`; the previously measured tiny run took 583 seconds. `validate_box_sanity` counts receptor heavy atoms within 6 A of the box center, while the configured box size is 20.0 A per axis. Vina is monkeypatched in the adapter test. Current run manifests are `uncontainerized`, so formal cross-architecture reproducibility remains unverified until a container image digest and ARM64 run are available.
-- The H0 commit, push, and GitHub Actions result will be recorded here after remote verification.
+- H0 code checkpoint `7691195f8b11c05c1d59eb956059ccfd2ff2feed` was pushed to this branch. GitHub Actions run `51594559607` passed locked sync, Ruff, 99 unit tests, silent-exception scan, Markdown character scan, and core dependency license audit.
 
 ## Open Notes / Decisions
 - Stage 6 ablation is pre-registered to use the published zero-violation Rule of Five as a target-independent evaluation filter: MW <= 500 Da, HBD <= 5, HBA <= 10, and calculated LogP <= 5. Sources: Lipinski et al. (1997), https://pubmed.ncbi.nlm.nih.gov/11259830/ ; Benet et al. (2016), https://pmc.ncbi.nlm.nih.gov/articles/PMC4910824/ . This is an absorption/permeation-risk heuristic, not a docking-efficacy claim. Active-recall loss is 1 minus the active count retained divided by active count in the completed-docking baseline; failed preparation/docking rows are outside this ablation denominator.
