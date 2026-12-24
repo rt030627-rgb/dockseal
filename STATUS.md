@@ -23,7 +23,7 @@
 
 ## Stage H0 Completion Record
 
-- H0 completed on base `efa6fc1`; the approved follow-on work is on `feat/human-friendly-packs`. Stages H1 and H2 are complete; H3 remains unstarted.
+- H0 completed on base `efa6fc1`; the approved follow-on work is on `feat/human-friendly-packs`. Stages H0 through H3 are complete.
 - Local gates passed: `uv sync --locked`, Ruff lint, 99 tests, runtime license audit for 17 packages, zero silent-exception findings across `src/`, `scripts/`, and `tests/`, zero U+2014 findings, and `git diff --check`.
 - The no-em-dash scanner covers `.md`, `.py`, `.yaml`, `.yml`, `.json`, and `.ipynb` files; the final local scan checked 65 files and found zero violations.
 - `ruff format --check` remains outside CI. The measured repository state is 31 files to reformat and 16 already formatted, 47 total; no broad formatting pass was applied.
