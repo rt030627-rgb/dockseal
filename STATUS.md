@@ -2,8 +2,8 @@
 
 - Current Stage: Stage 5
 - Active Branch: feat/phase1-mvp
-- Last Verified Commit: dd8af33 (Stage 4 base; Stage 5 local validation complete)
-- CI Status: PENDING (Stage 5 checkpoint)
+- Last Verified Commit: 8c16264 (Stage 5 code checkpoint; CI passed)
+- CI Status: GREEN (GitHub Actions run 51565568751 on 8c16264)
 - Blocking Gate: NONE
 - Score Rounding Decimals: 2 (verified: all 50 Vina REMARK values use 3 decimal places)
 
@@ -39,4 +39,4 @@
 - ESR_antago full run `/tmp/dockseal_stage5_runs/esr_antago_full` passed `dockseal verify` with 3,908 unique rows and 3,907 SDF/PDBQT pose pairs. It contains 88 active and 3,820 inactive inputs; 3,636 are ranking eligible, 271 are flagged, and one preparation failure is recorded. `errors.jsonl` has 285 entries for 272 unique excluded ligand IDs, all present in the result rows. Metrics: EF1 2.4337, EF5 1.6942, ROC-AUC 0.6580, BEDROC alpha 20 0.1305, score/MW Pearson -0.5804, Null-1 MW EF1 0.0, and Null-2 Morgan Tanimoto EF1 0.0. The Hard Stop is cleared because EF1 is greater than 1.0 and greater than Null-2.
 - Final Stage 5 local checks passed: Ruff, 57 tests, license audit for 17 runtime dependencies, zero silent-exception violations, zero Markdown em-dash violations, JSON notebook validation, full-run `dockseal verify`, input/hash/count/pose/error conservation, and `git diff --check`.
 - Run manifests record `linux/amd64`, Python 3.11.16, seed 42, CPU4, exhaustiveness 8, 9 modes, and `container_image_digest=uncontainerized`. The actual ARM64 comparison remains unexecuted; Docker and Podman are unavailable here. `docs/cross-arch-guide.md` and `notebooks/dockseal_colab_cross_check.ipynb` provide the procedure, and no ARM64 result is claimed.
-- Stage 5 implementation and final status are ready for the authorized checkpoint push to `feat/phase1-mvp`. CI remains pending for that checkpoint; Stage 6 starts only after the pushed Stage 5 commit is green.
+- Stage 5 checkpoint `8c16264` was pushed to `feat/phase1-mvp`; GitHub Actions run `51565568751` completed Green. Stage 6 entry conditions are satisfied. The next branch is `feat/phase2-parallel-rerank`.
