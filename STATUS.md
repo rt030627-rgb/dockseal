@@ -1,9 +1,9 @@
 # DockSeal Execution Status
 
-- Current Stage: Stage H0 complete; H1, H2, and H3 not started
+- Current Stage: Stage H1 complete; H2 and H3 not started
 - Active Branch: feat/human-friendly-packs
-- Last Verified Commit: `7691195f8b11c05c1d59eb956059ccfd2ff2feed` (H0 code checkpoint)
-- CI Status: GREEN, GitHub Actions run `51594559607` for the H0 code checkpoint
+- Last Verified Commit: `afa44b0ebba9d1493d385e7f78995fc29bd7231b` (H1 code checkpoint)
+- CI Status: GREEN, GitHub Actions run `51597507622` for the H1 code checkpoint
 - Blocking Gate: NONE
 - Score Rounding Decimals: 2; ROC-AUC rounds pair scores before comparison and gives half credit to ties
 
@@ -17,13 +17,13 @@
 - [x] Stage 6: Phase 2 Auto-Gate (Worker Pool, Cache, Reranker)
 - [x] Stage 7: Release Hygiene & Post-1 Evidence Pack
 - [x] Stage H0: Core hardening, local gates, and GitHub Actions run `51594559607`
-- [ ] Stage H1: Not started
+- [x] Stage H1: Human-readable CSV and RESULT.md export, CI run `51597507622`
 - [ ] Stage H2: Not started
 - [ ] Stage H3: Not started
 
 ## Stage H0 Completion Record
 
-- H0-only scope: H1, H2, and H3 implementation has not started. Base is `efa6fc1`; active branch is `feat/human-friendly-packs`.
+- H0 completed on base `efa6fc1`; the approved follow-on work is on `feat/human-friendly-packs`. Stage H1 is complete and H2/H3 remain unstarted.
 - Local gates passed: `uv sync --locked`, Ruff lint, 99 tests, runtime license audit for 17 packages, zero silent-exception findings across `src/`, `scripts/`, and `tests/`, zero U+2014 findings, and `git diff --check`.
 - The no-em-dash scanner covers `.md`, `.py`, `.yaml`, `.yml`, `.json`, and `.ipynb` files; the final local scan checked 65 files and found zero violations.
 - `ruff format --check` remains outside CI. The measured repository state is 31 files to reformat and 16 already formatted, 47 total; no broad formatting pass was applied.
@@ -32,6 +32,15 @@
 - Non-raw evidence receipt: `docs/stage5-human-pack-receipt.json`. H0 contracts and known limits: `docs/stage-h0.md`. README entry point: `README.md`.
 - The Makefile timeout is `DEMO_TINY_TIMEOUT_S=900`; the previously measured tiny run took 583 seconds. `validate_box_sanity` counts receptor heavy atoms within 6 A of the box center, while the configured box size is 20.0 A per axis. Vina is monkeypatched in the adapter test. Current run manifests are `uncontainerized`, so formal cross-architecture reproducibility remains unverified until a container image digest and ARM64 run are available.
 - H0 code checkpoint `7691195f8b11c05c1d59eb956059ccfd2ff2feed` was pushed to this branch. GitHub Actions run `51594559607` passed locked sync, Ruff, 99 unit tests, silent-exception scan, Markdown character scan, and core dependency license audit.
+
+## Stage H1 Completion Record
+
+- H1 code checkpoint `afa44b0ebba9d1493d385e7f78995fc29bd7231b` was pushed to this branch; GitHub Actions run `51597507622` passed.
+- `dockseal export-csv --run-dir <dir> [--out <outside-dir>] [--no-bom]` verifies the selected run generation before reading it. It writes `ranking_summary.csv`, `metrics_overview.csv`, `error_breakdown.csv`, and deterministic `RESULT.md` to a separate directory; default CSV encoding is UTF-8 with BOM, and `--no-bom` uses UTF-8.
+- Ranking uses `round(score, 2)` and `ligand_id` ascending for ties. The failure summary maps all eight `FailureReason` enum values one-to-one. `RESULT.md` uses only the run manifest timestamp and includes conservation counts, required metrics, excluded-active warning, bias interpretation, and non-efficacy cautions.
+- Corrected the ESR_antago source manifest digest to `1f8ca1a5e995dab1f02b3e2b2d8a8e0ecdc32a4686f02b5c1eab3772e9a63210`. Preserved TP53 and ESR_antago source, run, and benchmark manifest/report hashes match the receipt; `tests/test_stage5_receipt.py` checks every receipt SHA-256 field is 64 lowercase hexadecimal characters.
+- Local gates passed: `uv sync --locked`, Ruff, 110 tests, runtime license audit for 17 dependencies, zero silent-exception findings, zero U+2014 findings across 68 files, and `git diff --check`.
+- Actual exports of the preserved full runs produced 3,409 TP53 rows with 3,259 eligible and 3,908 ESR_antago rows with 3,636 eligible. Repeated exports of each run were byte-identical. Both legacy run manifests emitted the H0 read-only warning and passed artifact-hash and locked-environment verification.
 
 ## Open Notes / Decisions
 - Stage 6 ablation is pre-registered to use the published zero-violation Rule of Five as a target-independent evaluation filter: MW <= 500 Da, HBD <= 5, HBA <= 10, and calculated LogP <= 5. Sources: Lipinski et al. (1997), https://pubmed.ncbi.nlm.nih.gov/11259830/ ; Benet et al. (2016), https://pmc.ncbi.nlm.nih.gov/articles/PMC4910824/ . This is an absorption/permeation-risk heuristic, not a docking-efficacy claim. Active-recall loss is 1 minus the active count retained divided by active count in the completed-docking baseline; failed preparation/docking rows are outside this ablation denominator.
