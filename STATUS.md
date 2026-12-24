@@ -1,9 +1,9 @@
 # DockSeal Execution Status
 
-- Current Stage: Stage H1 complete; H2 and H3 not started
+- Current Stage: Stage H2 complete; H3 not started
 - Active Branch: feat/human-friendly-packs
-- Last Verified Commit: `afa44b0ebba9d1493d385e7f78995fc29bd7231b` (H1 code checkpoint)
-- CI Status: GREEN, GitHub Actions run `51597507622` for the H1 code checkpoint
+- Last Verified Commit: `29568f64547a4839e84cd40ecef44c14b1e6a576` (H2 code checkpoint)
+- CI Status: GREEN, GitHub Actions run `51598975084` for the H2 code checkpoint
 - Blocking Gate: NONE
 - Score Rounding Decimals: 2; ROC-AUC rounds pair scores before comparison and gives half credit to ties
 
@@ -18,12 +18,12 @@
 - [x] Stage 7: Release Hygiene & Post-1 Evidence Pack
 - [x] Stage H0: Core hardening, local gates, and GitHub Actions run `51594559607`
 - [x] Stage H1: Human-readable CSV and RESULT.md export, CI run `51597507622`
-- [ ] Stage H2: Not started
+- [x] Stage H2: Human-friendly target packs and allowlist-gated execution, CI run `51598975084`
 - [ ] Stage H3: Not started
 
 ## Stage H0 Completion Record
 
-- H0 completed on base `efa6fc1`; the approved follow-on work is on `feat/human-friendly-packs`. Stage H1 is complete and H2/H3 remain unstarted.
+- H0 completed on base `efa6fc1`; the approved follow-on work is on `feat/human-friendly-packs`. Stages H1 and H2 are complete; H3 remains unstarted.
 - Local gates passed: `uv sync --locked`, Ruff lint, 99 tests, runtime license audit for 17 packages, zero silent-exception findings across `src/`, `scripts/`, and `tests/`, zero U+2014 findings, and `git diff --check`.
 - The no-em-dash scanner covers `.md`, `.py`, `.yaml`, `.yml`, `.json`, and `.ipynb` files; the final local scan checked 65 files and found zero violations.
 - `ruff format --check` remains outside CI. The measured repository state is 31 files to reformat and 16 already formatted, 47 total; no broad formatting pass was applied.
@@ -41,6 +41,15 @@
 - Corrected the ESR_antago source manifest digest to `1f8ca1a5e995dab1f02b3e2b2d8a8e0ecdc32a4686f02b5c1eab3772e9a63210`. Preserved TP53 and ESR_antago source, run, and benchmark manifest/report hashes match the receipt; `tests/test_stage5_receipt.py` checks every receipt SHA-256 field is 64 lowercase hexadecimal characters.
 - Local gates passed: `uv sync --locked`, Ruff, 110 tests, runtime license audit for 17 dependencies, zero silent-exception findings, zero U+2014 findings across 68 files, and `git diff --check`.
 - Actual exports of the preserved full runs produced 3,409 TP53 rows with 3,259 eligible and 3,908 ESR_antago rows with 3,636 eligible. Repeated exports of each run were byte-identical. Both legacy run manifests emitted the H0 read-only warning and passed artifact-hash and locked-environment verification.
+
+## Stage H2 Completion Record
+
+- H2 code checkpoint `29568f64547a4839e84cd40ecef44c14b1e6a576` was pushed to `feat/human-friendly-packs`; GitHub Actions run `51598975084` passed all CI jobs.
+- Added `packs/<target_id>/{pack.yaml,dataset_manifest.json,README.md}` and `PACK_TEMPLATE.md`. TP53 and ESR_antago pack metadata matches the existing owner-approved pins. Large ligand and receptor inputs remain outside the pack and Git.
+- `dockseal pack validate <pack_dir>` checks required files, schema, box values, SHA-256 formats, manifest-to-dataset digest, and composite pack digest. It makes no authorization decision. `dockseal run --pack <pack_dir>` uses the packaged core allowlist or an explicit override, requires every `PACK_HASH_FIELDS` pin and `pack_sha256` to match, then checks the actual ligand, receptor PDB, and receptor PDBQT digests before passing configuration to the existing pipeline. No current-working-directory allowlist fallback exists; self-reported `approved` fields do not grant execution.
+- H2 tests cover PDB/chain/box/receptor/dataset pin mutations, unlisted targets, self-approval claims, malformed box and digest values, actual ligand-file mismatch, and run-to-pipeline handoff. The handoff test uses a pipeline stub; no full docking run was repeated in H2.
+- Local gates passed: `uv sync --locked`, Ruff, 122 tests, runtime license audit for 17 dependencies, zero silent-exception findings across `src/`, `scripts/`, and `tests/`, zero U+2014 findings across 77 scanned files, both pack validations, and `git diff --check`. The wheel test built a wheel, extracted it into a temporary location outside the repository, and loaded its bundled allowlist through `importlib.resources`.
+- `PACK_TEMPLATE.md` includes the official Antigravity path **Plugins > Marketplace > Science** for Structural Biology, Chemistry, and Scientific Literature; see [official Marketplace instructions](https://antigravity.google/docs/marketplace/) and [Science shelf overview](https://antigravity.google/use-cases/science/).
 
 ## Open Notes / Decisions
 - Stage 6 ablation is pre-registered to use the published zero-violation Rule of Five as a target-independent evaluation filter: MW <= 500 Da, HBD <= 5, HBA <= 10, and calculated LogP <= 5. Sources: Lipinski et al. (1997), https://pubmed.ncbi.nlm.nih.gov/11259830/ ; Benet et al. (2016), https://pmc.ncbi.nlm.nih.gov/articles/PMC4910824/ . This is an absorption/permeation-risk heuristic, not a docking-efficacy claim. Active-recall loss is 1 minus the active count retained divided by active count in the completed-docking baseline; failed preparation/docking rows are outside this ablation denominator.
