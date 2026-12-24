@@ -17,6 +17,7 @@ from dockseal.rerank import (
     passes_rule_of_five,
     validate_split,
 )
+from dockseal.generation import GenerationError, resolve_generation_dir
 from dockseal.verification import RunVerificationError, verify_run_artifacts
 
 LITERATURE = (
@@ -53,12 +54,13 @@ def load_stage5_run(run_dir: str | Path) -> tuple[dict[str, Any], list[dict[str,
     root = Path(run_dir)
     try:
         manifest = verify_run_artifacts(root)
-    except RunVerificationError as error:
+        generation_dir = resolve_generation_dir(root)
+    except (GenerationError, RunVerificationError) as error:
         raise RerankError(f"source run verification failed: {error}") from error
     target = manifest.get("security_gate", {}).get("target_id")
     if target not in ALLOWED_TARGETS:
         raise RerankError("run manifest target_id must be TP53 or ESR_antago")
-    rows = _read_jsonl(root / "ligand_result.jsonl")
+    rows = _read_jsonl(generation_dir / "ligand_result.jsonl")
     counts = manifest.get("counts", {})
     if isinstance(counts, dict) and isinstance(counts.get("input_ligands"), int) and len(rows) != counts["input_ligands"]:
         raise RerankError("ligand_result.jsonl count does not match run manifest")

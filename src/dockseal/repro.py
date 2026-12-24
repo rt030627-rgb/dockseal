@@ -6,6 +6,7 @@ import math
 from pathlib import Path
 from typing import Any
 
+from dockseal.generation import resolve_generation_dir
 from dockseal.verification import RunVerificationError, sha256_file, verify_run_artifacts
 
 SCORE_TOLERANCE = 0.01
@@ -46,12 +47,13 @@ def _jsonl(path: Path) -> list[dict[str, Any]]:
     return rows
 
 
-def _load_run(run_dir: Path) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+def _load_run(run_dir: Path) -> tuple[dict[str, Any], list[dict[str, Any]], Path]:
     manifest = verify_run_artifacts(run_dir)
-    rows = _jsonl(run_dir / "ligand_result.jsonl")
+    generation_dir = resolve_generation_dir(run_dir)
+    rows = _jsonl(generation_dir / "ligand_result.jsonl")
     if len(rows) != manifest["counts"]["input_ligands"]:
         raise RunVerificationError("Input count does not match ligand_result.jsonl")
-    return manifest, rows
+    return manifest, rows, generation_dir
 
 
 def _platform_arch(environment: dict[str, Any]) -> str:
@@ -167,8 +169,8 @@ def _pose_hashes(run_dir: Path) -> dict[str, str]:
 
 def compare_runs(ref_dir: Path, cand_dir: Path) -> dict[str, Any]:
     """Compare two verified runs against the Stage 5 reproducibility contract."""
-    ref_manifest, ref_rows = _load_run(ref_dir)
-    cand_manifest, cand_rows = _load_run(cand_dir)
+    ref_manifest, ref_rows, ref_generation = _load_run(ref_dir)
+    cand_manifest, cand_rows, cand_generation = _load_run(cand_dir)
     _validate_comparable(ref_manifest, cand_manifest)
     mode = _environment_mode(ref_manifest, cand_manifest)
     ref_by_id = {str(row["ligand_id"]): row for row in ref_rows}
@@ -200,9 +202,9 @@ def compare_runs(ref_dir: Path, cand_dir: Path) -> dict[str, Any]:
     ef1_delta = abs(ref_ef1 - cand_ef1)
     if mode == "same_environment":
         same_results = _normalized_results(ref_rows) == _normalized_results(cand_rows)
-        same_errors = (ref_dir / "errors.jsonl").read_bytes() == (cand_dir / "errors.jsonl").read_bytes()
-        same_report = (ref_dir / "benchmark_report.json").read_bytes() == (cand_dir / "benchmark_report.json").read_bytes()
-        same_poses = _pose_hashes(ref_dir) == _pose_hashes(cand_dir)
+        same_errors = (ref_generation / "errors.jsonl").read_bytes() == (cand_generation / "errors.jsonl").read_bytes()
+        same_report = (ref_generation / "benchmark_report.json").read_bytes() == (cand_generation / "benchmark_report.json").read_bytes()
+        same_poses = _pose_hashes(ref_generation) == _pose_hashes(cand_generation)
         passed = same_results and same_errors and same_report and same_poses
         return {
             "passed": passed,

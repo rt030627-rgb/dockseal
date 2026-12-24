@@ -1,5 +1,7 @@
 .PHONY: lint test audit demo-tiny
 
+DEMO_TINY_TIMEOUT_S ?= 900
+
 lint:
 	ruff check .
 	python3 scripts/check_no_silent_except.py src/
@@ -18,5 +20,5 @@ demo-tiny:
 	@set -eu; \
 	run_dir="$$(mktemp -d /tmp/dockseal-demo-tiny.XXXXXX)"; \
 	printf 'Demo run directory: %s\n' "$$run_dir"; \
-	uv run --locked dockseal run --config configs/tiny.yaml --cpu 1 --workers 4 --out "$$run_dir"; \
+	timeout "$(DEMO_TINY_TIMEOUT_S)" uv run --locked dockseal run --config configs/tiny.yaml --cpu 1 --workers 4 --out "$$run_dir"; \
 	uv run --locked dockseal verify --run-dir "$$run_dir"

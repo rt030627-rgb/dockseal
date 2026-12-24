@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Inspect Python source for handlers that silently discard broad exceptions."""
+"""Inspect Python files under src/, scripts/, and tests/ for discarded broad exceptions.
+
+CI passes all three directories explicitly so tests and maintenance scripts share
+the same silent-exception gate as the runtime package.
+"""
 
 from __future__ import annotations
 

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 from typing import Any
@@ -7,7 +8,8 @@ from typing import Any
 import pytest
 
 from dockseal.cli import main
-from dockseal.manifest import build_manifest
+from dockseal.generation import create_generation_directory, publish_generation
+from dockseal.manifest import MANIFEST_SIDECAR, build_manifest, canonical_manifest_bytes
 from dockseal.repro import ReproducibilityError, compare_runs
 from dockseal.verification import sha256_file
 
@@ -42,8 +44,10 @@ def make_run(
     arch: str = "x86_64",
     container_digest: str = CONTAINER_DIGEST,
     pose_text: str = "stable pose",
+    active_generation: bool = False,
 ) -> None:
     path.mkdir(parents=True, exist_ok=True)
+    run_path = create_generation_directory(path) if active_generation else path
     environment = {
         "platform": "linux",
         "arch": arch,
@@ -52,13 +56,13 @@ def make_run(
         "python_version": "3.11.16",
         "installed_versions": {"vina": "1.2.7", "rdkit": "2026.9.3"},
     }
-    (path / "ligand_result.jsonl").write_text(
+    (run_path / "ligand_result.jsonl").write_text(
         "".join(json.dumps(row, sort_keys=True) + "\n" for row in run_rows), encoding="utf-8"
     )
-    (path / "errors.jsonl").write_text("", encoding="utf-8")
-    (path / "benchmark_report.json").write_text('{"ef1":{"value":1.0}}\n', encoding="utf-8")
-    pose_dir = path / "poses"
-    pose_dir.mkdir()
+    (run_path / "errors.jsonl").write_text("", encoding="utf-8")
+    (run_path / "benchmark_report.json").write_text('{"ef1":{"value":1.0}}\n', encoding="utf-8")
+    pose_dir = run_path / "poses"
+    pose_dir.mkdir(exist_ok=True)
     (pose_dir / "ligand_00001.sdf").write_text(pose_text, encoding="utf-8")
     (pose_dir / "ligand_00001.pdbqt").write_text("stable pdbqt", encoding="utf-8")
     manifest = build_manifest(
@@ -71,10 +75,16 @@ def make_run(
         counts={"input_ligands": len(run_rows), "prep_succeeded": len(run_rows), "prep_failed": 0, "dock_succeeded": len(run_rows), "dock_failed": 0},
     )
     manifest["artifact_sha256"] = {
-        name: sha256_file(path / name)
+        name: sha256_file(run_path / name)
         for name in ("ligand_result.jsonl", "errors.jsonl", "benchmark_report.json")
     }
-    (path / "run_manifest.json").write_text(json.dumps(manifest, sort_keys=True) + "\n", encoding="utf-8")
+    manifest_bytes = canonical_manifest_bytes(manifest)
+    (run_path / "run_manifest.json").write_bytes(manifest_bytes)
+    (run_path / MANIFEST_SIDECAR).write_bytes(hashlib.sha256(manifest_bytes).hexdigest().encode("ascii") + b"\n")
+    if active_generation:
+        (run_path / "stage6_execution.json").write_text("{}\n", encoding="utf-8")
+        (run_path / "results.sqlite").write_bytes(b"test database")
+        publish_generation(path, run_path)
 
 
 def test_same_environment_ignores_wall_clock_runtime_only(tmp_path: Path) -> None:
@@ -143,3 +153,13 @@ def test_cli_verify_repro_returns_success_and_json(tmp_path: Path, capsys: pytes
     captured = capsys.readouterr()
     assert code == 0
     assert json.loads(captured.out)["passed"] is True
+
+
+def test_repro_reads_the_active_generation_not_root_artifact_aliases(tmp_path: Path) -> None:
+    make_run(tmp_path / "ref", rows(), active_generation=True)
+    make_run(tmp_path / "cand", rows(), active_generation=True)
+
+    result = compare_runs(tmp_path / "ref", tmp_path / "cand")
+
+    assert result["passed"] is True
+    assert result["comparison"]["pose_file_hashes_match"] is True

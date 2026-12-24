@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 import importlib.util
+import hashlib
 import json
 from pathlib import Path
 
 import pytest
 
-from dockseal.manifest import build_manifest
+from dockseal.generation import create_generation_directory, publish_generation
+from dockseal.manifest import MANIFEST_SIDECAR, build_manifest, canonical_manifest_bytes
 from dockseal.rerank import (
     LogisticReranker,
     RerankError,
@@ -82,7 +84,7 @@ def test_recall_loss_and_floor_one_percent_ef1() -> None:
 
 
 def _write_run(path: Path, target: str, rows: list[dict]) -> None:
-    path.mkdir()
+    path.mkdir(exist_ok=True)
     output = path / "ligand_result.jsonl"
     output.write_text("\n".join(json.dumps(item) for item in rows) + "\n", encoding="utf-8")
     (path / "errors.jsonl").write_text("", encoding="utf-8")
@@ -103,7 +105,9 @@ def _write_run(path: Path, target: str, rows: list[dict]) -> None:
         name: sha256_file(path / name)
         for name in ("ligand_result.jsonl", "errors.jsonl", "benchmark_report.json")
     }
-    (path / "run_manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    raw = canonical_manifest_bytes(manifest)
+    (path / "run_manifest.json").write_bytes(raw)
+    (path / MANIFEST_SIDECAR).write_bytes(hashlib.sha256(raw).hexdigest().encode("ascii") + b"\n")
 
 
 def test_artifacts_contain_split_population_table_and_sources(tmp_path: Path) -> None:
@@ -132,3 +136,19 @@ def test_artifacts_contain_split_population_table_and_sources(tmp_path: Path) ->
     assert "## 결과 해석" in report
     assert "11259830" in report
     assert "PMC4910824" in report
+
+
+def test_stage6_reader_resolves_active_generation(tmp_path: Path) -> None:
+    run_root = tmp_path / "active-run"
+    run_root.mkdir()
+    generation = create_generation_directory(run_root)
+    _write_run(generation, "TP53", [row("a", True), row("b", False)])
+    (generation / "stage6_execution.json").write_text("{}\n", encoding="utf-8")
+    (generation / "results.sqlite").write_bytes(b"test database")
+    publish_generation(run_root, generation)
+
+    info, records, population = _SCRIPT.load_stage5_run(run_root)
+
+    assert info["target"] == "TP53"
+    assert [item["ligand_id"] for item in records] == ["a", "b"]
+    assert population["input_records"] == 2

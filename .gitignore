@@ -229,4 +229,10 @@ artifacts/
 *.sqlite-wal
 *.sqlite-shm
 *.pdbqt
+*.smi
+*.sdf
+*.pdb
+*.jsonl
+poses/
+.dockseal_cache/
 .cache/

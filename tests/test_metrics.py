@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import pytest
+
 from dockseal.metrics import calculate_metrics
 
 
@@ -19,10 +21,10 @@ def test_known_metrics_and_floor_cutoffs() -> None:
     assert result["ef1"]["value"] == 2.0
     assert result["ef5"]["population"]["cutoff"] == 1
     assert result["ef5"]["value"] == 2.0
-    assert result["roc_auc"]["value"] == 0.75
+    assert result["roc_auc"]["value"] == 0.625
     assert result["score_mw_pearson"]["value"] > 0
     assert result["score_mw_spearman"]["value"] > 0
-    assert result["null_1_mw_ef1"]["population"]["selection"].startswith("ascending molecular weight")
+    assert result["null_1_mw_ef1"]["population"]["selection"].startswith("descending molecular weight")
     assert result["null_2_morgan_tanimoto_ef1"]["population"]["reference_excluded"] is True
     assert result["null_2_morgan_tanimoto_ef1"]["population"]["evaluable_n"] == 3
 
@@ -33,6 +35,30 @@ def test_rounded_score_tie_is_deterministic() -> None:
     records[1]["ligand_id"] = "a"
     result = calculate_metrics(records)
     assert result["ef1"]["population"]["hits"] == 0
+
+
+def test_roc_auc_awards_half_credit_for_rounded_score_ties() -> None:
+    records = [
+        {"ligand_id": "active", "best_affinity_kcal_mol": -7.001, "active": True},
+        {"ligand_id": "inactive", "best_affinity_kcal_mol": -7.004, "active": False},
+    ]
+    assert calculate_metrics(records)["roc_auc"]["value"] == 0.5
+
+
+def test_null_1_descending_mw_is_positive_for_perfect_negative_score_mw_correlation() -> None:
+    records = [
+        {
+            "ligand_id": f"ligand-{index:03d}",
+            "best_affinity_kcal_mol": -float(index),
+            "active": index == 99,
+            "molecular_weight": 200.0 + index,
+            "smiles": "C",
+        }
+        for index in range(100)
+    ]
+    result = calculate_metrics(records)
+    assert result["score_mw_pearson"]["value"] == pytest.approx(-1.0)
+    assert result["null_1_mw_ef1"]["value"] > 0.0
 
 
 def test_undefined_metrics_are_null_with_reasons() -> None:

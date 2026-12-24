@@ -1,0 +1,41 @@
+{
+  "receipt_version": "1.0",
+  "purpose": "Stage H0 deterministic recomputation of Stage 5 Null-1 molecular-weight EF1",
+  "implementation": "DockSeal _validate_and_rank followed by _null_1_mw",
+  "selection": "descending molecular weight, then ligand_id ascending",
+  "raw_inputs_committed": false,
+  "results": {
+    "TP53": {
+      "source_dataset_manifest_sha256": "824b6c6db21490331c3c9d5dee9dc05611247f533724c7c5cbea5855b40c7444",
+      "run_manifest_sha256": "ed4f7a421a4843e80e0a7a7a0b1fbfd45319debafe31bfd745c94097a64cae19",
+      "benchmark_report_sha256": "55db70d4222e891902fef8fbb5efeba524f382f5292e3dfdd96657101a0776c6",
+      "ordered_eligible_ligand_ids_sha256": "afd9943ff21012d753b8e526ffd27e6f90ff30a70799c4c4e190b7e91886e5c8",
+      "input_ligands": 3409,
+      "input_active": 64,
+      "input_inactive": 3345,
+      "eligible": 3259,
+      "eligible_active": 59,
+      "excluded": 150,
+      "cutoff": 32,
+      "top_active_hits": 1,
+      "null1_mw_ef1": 1.726165254237288
+    },
+    "ESR_antago": {
+      "source_dataset_manifest_sha256": "1f8ca1a5e995dab1f02d6a1fc2df11e496da1037a5a99edcbda985c330cb0b8",
+      "run_manifest_sha256": "78bf38200b721f10eaa2d6a1fc2df11e496da1037a5a99edcbda985c330cb0b8",
+      "benchmark_report_sha256": "824f0e6c136acac59e30790531ca13176f6bb0e4dc147333f6c7df1448c4c5c2",
+      "ordered_eligible_ligand_ids_sha256": "816bc4308b0f01994df2fff21776b58f7f7114dff6d1a4c7a1b1a32509042393",
+      "input_ligands": 3908,
+      "input_active": 88,
+      "input_inactive": 3820,
+      "eligible": 3636,
+      "eligible_active": 83,
+      "excluded": 272,
+      "cutoff": 36,
+      "top_active_hits": 0,
+      "null1_mw_ef1": 0.0
+    }
+  },
+  "interpretation": "These are benchmark ranking diagnostics only. They do not establish biological activity, drug efficacy, toxicity, or clinical outcomes.",
+  "contents_note": "This receipt contains summary counts and SHA-256 digests only. It contains no ligand identifiers, molecular structures, poses, or raw benchmark data."
+}

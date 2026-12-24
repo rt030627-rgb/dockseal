@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import os
 import platform
+import hashlib
+import json
 from collections.abc import Mapping
 from datetime import UTC, datetime
 from typing import Any
@@ -20,6 +22,24 @@ REQUIRED_DESCRIPTOR_POLICY = (
     "docking_performed_on",
     "posebusters_input",
 )
+MANIFEST_SIDECAR = "run_manifest.sha256"
+
+
+def canonical_manifest_bytes(manifest: Mapping[str, Any]) -> bytes:
+    """Serialize a manifest using the H0 canonical UTF-8/LF byte contract."""
+    encoded = json.dumps(
+        manifest,
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=True,
+        allow_nan=False,
+    ).encode("utf-8")
+    return encoded + b"\n"
+
+
+def manifest_sha256(manifest: Mapping[str, Any]) -> str:
+    """Return the SHA-256 of :func:`canonical_manifest_bytes`."""
+    return hashlib.sha256(canonical_manifest_bytes(manifest)).hexdigest()
 
 
 class EnvironmentMismatchError(RuntimeError):
@@ -61,8 +81,11 @@ def build_manifest(
         "vina_num_modes": 9,
         "vina_cpu_per_worker": 1,
         "score_rounding_decimals": 2,
+        "manifest_self_digest": "sha256_canonical_utf8_lf_v1",
         "ef1_cutoff_rule": "floor",
         "ranking_tiebreaker": ["best_affinity_kcal_mol_rounded", "ligand_id"],
+        "roc_auc_score_contract": "rounded_score_with_half_credit_for_ties",
+        "null_1_mw_order": "descending_molecular_weight_then_ligand_id",
     }
     det.update(determinism or {})
     manifest = {

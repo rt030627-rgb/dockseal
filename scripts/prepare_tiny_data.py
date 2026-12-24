@@ -132,7 +132,9 @@ def run_meeko(receptor_pdb: Path, center: tuple[float, float, float], out: Path)
         if mol is None:
             raise RuntimeError(f"invalid fixture molecule at SDF record {mol_index}")
         tmp = out / f"_ligand_{mol_index:03d}.sdf"
-        writer = Chem.SDWriter(str(tmp)); writer.write(mol); writer.close()
+        writer = Chem.SDWriter(str(tmp))
+        writer.write(mol)
+        writer.close()
         ligand_id = mol.GetProp("ligand_id")
         subprocess.run([lig_cli, "-i", str(tmp), "-o", str(ligand_dir / f"{ligand_id}.pdbqt"), "--charge_model", "gasteiger", "--add_index_map"], check=True, stdout=subprocess.DEVNULL)
         tmp.unlink()
@@ -144,10 +146,14 @@ def main() -> int:
     parser.add_argument("--data-dir", type=Path, default=Path("data/stage3_tiny"))
     parser.add_argument("--raw-dir", type=Path, default=Path("data/stage3_raw"))
     args = parser.parse_args()
-    raw = args.raw_dir; out = args.data_dir
-    raw.mkdir(parents=True, exist_ok=True); out.mkdir(parents=True, exist_ok=True)
-    archive = raw / "full_data.tgz"; pdb = raw / "3ERT.pdb"
-    download(ARCHIVE_URL, archive, ARCHIVE_SHA256); download(PDB_URL, pdb, PDB_SHA256)
+    raw = args.raw_dir
+    out = args.data_dir
+    raw.mkdir(parents=True, exist_ok=True)
+    out.mkdir(parents=True, exist_ok=True)
+    archive = raw / "full_data.tgz"
+    pdb = raw / "3ERT.pdb"
+    download(ARCHIVE_URL, archive, ARCHIVE_SHA256)
+    download(PDB_URL, pdb, PDB_SHA256)
     active, inactive = extract_labels(archive, raw)
     sdf, ligand_json, rows = make_fixture(active, inactive, out)
     receptor_pdb, center, oht_atoms = receptor_from_pdb(pdb, out)

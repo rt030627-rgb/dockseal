@@ -54,9 +54,10 @@ def run_preflight(
     cpu: int = 1,
     workers: int = 1,
     resume: bool = False,
+    allowlist: Path | None = None,
 ) -> int:
     config = load_config(config_path)
-    target = authorize_target(config["target_id"])
+    target = authorize_target(config["target_id"], allowlist)
     if output is None:
         raise ConfigurationError("--out is required for an authorized run")
     if cpu < 1:
@@ -89,6 +90,7 @@ def build_parser() -> argparse.ArgumentParser:
     run_parser.add_argument("--cpu", type=int, default=1)
     run_parser.add_argument("--workers", type=int, default=1)
     run_parser.add_argument("--resume", action="store_true")
+    run_parser.add_argument("--allowlist", type=Path, help="explicit target allowlist JSON path")
     verify_parser = subparsers.add_parser("verify", help="validate a run manifest and artifacts")
     verify_parser.add_argument("--run-dir", required=True, type=Path)
     repro_parser = subparsers.add_parser("verify-repro", help="compare two completed run directories")
@@ -102,7 +104,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         if args.command == "run":
-            return run_preflight(args.config, args.out, args.cpu, args.workers, args.resume)
+            return run_preflight(args.config, args.out, args.cpu, args.workers, args.resume, args.allowlist)
         if args.command == "verify":
             return verify_run_directory(args.run_dir)
         from dockseal.repro import compare_runs

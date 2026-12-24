@@ -7,5 +7,6 @@ exhaustiveness: 8
 num_modes: 9
 files:
   ligands: data/stage3_tiny/ligands.json
+  dataset_manifest: data/stage3_tiny/manifest.json
   receptor_pdb: data/stage3_tiny/receptor_chainA.pdb
   receptor_pdbqt: data/stage3_tiny/receptor.pdbqt

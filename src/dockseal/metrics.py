@@ -8,9 +8,10 @@ accepted), and, for molecular-weight/fingerprint metrics, numeric
 ``descriptors.molecular_weight`` and ``canonical_smiles`` are accepted too.
 
 Scores are ranked ascending (more negative affinity is better), using
-``round(score, 2)`` followed by ``ligand_id``.  Every metric is represented by
+``round(score, 2)`` followed by ``ligand_id``. ROC-AUC uses the same rounded
+score contract and awards half credit to ties. Every metric is represented by
 an object containing ``value`` (a float or ``None``), ``reason`` (``None`` for
-a defined metric), and ``population``.  This makes insufficient or invalid
+a defined metric), and ``population``. This makes insufficient or invalid
 metric populations explicit rather than silently producing a number.
 """
 from __future__ import annotations
@@ -124,9 +125,9 @@ def _roc_auc(rows: list[Mapping[str, Any]]) -> dict[str, Any]:
     negatives = [row for row in rows if not _active(row)]
     pairs = 0.0
     for positive in positives:
-        p_score = _score(positive)
+        p_score = round(_score(positive), 2)
         for negative in negatives:
-            n_score = _score(negative)
+            n_score = round(_score(negative), 2)
             pairs += 1.0 if p_score < n_score else 0.5 if p_score == n_score else 0.0
     return _defined(pairs / (len(positives) * len(negatives)), {"n": len(rows), "actives": len(positives), "inactives": len(negatives)})
 
@@ -177,9 +178,9 @@ def _correlation(rows: list[Mapping[str, Any]], *, spearman: bool) -> dict[str, 
 
 def _null_1_mw(rows: list[Mapping[str, Any]]) -> dict[str, Any]:
     eligible = [row for row in rows if _molecular_weight(row) is not None]
-    eligible.sort(key=lambda row: (_molecular_weight(row), str(row["ligand_id"])))
+    eligible.sort(key=lambda row: (-_molecular_weight(row), str(row["ligand_id"])))
     result = _ef1(eligible)
-    result["population"].update({"selection": "ascending molecular weight, then ligand_id", "input_n": len(rows), "evaluable_n": len(eligible)})
+    result["population"].update({"selection": "descending molecular weight, then ligand_id", "input_n": len(rows), "evaluable_n": len(eligible)})
     return result
 
 

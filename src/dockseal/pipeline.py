@@ -11,8 +11,21 @@ from typing import Any
 
 from dockseal.docking import validate_box_sanity
 from dockseal.environment import verify_locked_environment
+from dockseal.generation import (
+    GenerationError,
+    cleanup_stale_pointer_temps,
+    copy_sqlite_database,
+    create_generation_directory,
+    publish_generation,
+    resolve_generation_dir,
+)
 from dockseal.logging_io import assert_conservation, process_exit_code
-from dockseal.manifest import build_manifest, environment_info
+from dockseal.manifest import (
+    MANIFEST_SIDECAR,
+    build_manifest,
+    canonical_manifest_bytes,
+    environment_info,
+)
 from dockseal.metrics import calculate_metrics
 from dockseal.pool import canonical_box_hash, iter_worker_results
 from dockseal.security import ConfigurationError
@@ -21,6 +34,8 @@ from dockseal.verification import sha256_file
 
 _ALLOWED_OUTPUT_NAMES = {
     ".dockseal_cache",
+    ".dockseal_active",
+    ".dockseal_generations",
     ".dockseal_workers",
     "poses",
     "results.sqlite",
@@ -30,6 +45,7 @@ _ALLOWED_OUTPUT_NAMES = {
     "errors.jsonl",
     "benchmark_report.json",
     "run_manifest.json",
+    "run_manifest.sha256",
     "stage6_execution.json",
 }
 _POSE_NAME = re.compile(r"ligand_[0-9]{5}\.(?:sdf|pdbqt)\Z")
@@ -131,6 +147,11 @@ def _check_output_directory(output: Path, resume: bool) -> None:
         raise ConfigurationError(f"Output path is not a directory: {output}")
     if not output.exists():
         return
+    if resume:
+        try:
+            cleanup_stale_pointer_temps(output)
+        except GenerationError as error:
+            raise ConfigurationError(str(error)) from error
     entries = list(output.iterdir())
     if entries and not resume:
         raise ConfigurationError(f"Output directory is not empty: {output}")
@@ -138,8 +159,12 @@ def _check_output_directory(output: Path, resume: bool) -> None:
         unexpected = sorted(path.name for path in entries if path.name not in _ALLOWED_OUTPUT_NAMES)
         if unexpected:
             raise ConfigurationError(f"Resume output contains unrecognized files: {unexpected}")
+        try:
+            resolve_generation_dir(output)
+        except GenerationError as error:
+            raise ConfigurationError(str(error)) from error
         pose_dir = output / "poses"
-        if pose_dir.exists():
+        if pose_dir.exists() or pose_dir.is_symlink():
             if not pose_dir.is_dir():
                 raise ConfigurationError("Resume poses path must be a directory")
             for path in pose_dir.iterdir():
@@ -147,24 +172,10 @@ def _check_output_directory(output: Path, resume: bool) -> None:
                     raise ConfigurationError(f"Resume poses contains an unrecognized item: {path.name}")
 
 
-def _prepare_output(output: Path, resume: bool) -> Path:
-    output.mkdir(parents=True, exist_ok=True)
-    pose_dir = output / "poses"
-    if pose_dir.exists() and resume:
-        for path in pose_dir.iterdir():
-            if path.is_file():
-                path.unlink()
-    pose_dir.mkdir(exist_ok=True)
-    if resume:
-        for name in ("ligand_result.jsonl", "errors.jsonl", "benchmark_report.json", "run_manifest.json", "stage6_execution.json"):
-            path = output / name
-            if path.exists():
-                path.unlink()
-    return pose_dir
-
-
 def _input_signature(
     *,
+    allowlist_id: str,
+    pack_sha256: str,
     target_id: str,
     input_hashes: dict[str, Any],
     global_seed: int,
@@ -175,7 +186,8 @@ def _input_signature(
     platform_arch: str,
 ) -> str:
     signature_fields = {
-        "allowlist_id": "academic-safe-targets-v1",
+        "allowlist_id": allowlist_id,
+        "pack_sha256": pack_sha256,
         "target_id": target_id,
         "inputs": input_hashes,
         "global_seed": global_seed,
@@ -211,6 +223,10 @@ def run_pipeline(
         receptor_pdb = Path(files["receptor_pdb"])
         receptor_pdbqt = Path(files["receptor_pdbqt"])
         dataset_manifest_path = Path(files["dataset_manifest"]) if files.get("dataset_manifest") else None
+        if config["target_id"].casefold() != target["target_id"].casefold():
+            raise ValueError("Configuration target_id does not match the authorized allowlist target")
+        allowlist_id = target["allowlist_id"]
+        target_pack_sha256 = target["pack_sha256"]
         center = tuple(float(x) for x in target["box_center"])
         size = tuple(float(x) for x in target["box_size"])
         global_seed = config["global_seed"]
@@ -242,7 +258,14 @@ def run_pipeline(
         for path, key in ((receptor_pdb, "receptor_pdb_sha256"), (receptor_pdbqt, "receptor_pdbqt_sha256")):
             if sha256_file(path) != target[key]:
                 raise ValueError(f"{key} does not match the allowlisted structure")
-        dataset_manifest_sha256 = sha256_file(dataset_manifest_path) if dataset_manifest_path is not None else None
+        if sha256_file(receptor_pdbqt) != target["receptor_sha256"]:
+            raise ValueError("receptor_sha256 does not match the allowlisted structure")
+        if dataset_manifest_path is None:
+            raise ValueError("files.dataset_manifest is required for the allowlisted dataset pin")
+        dataset_manifest_sha256 = sha256_file(dataset_manifest_path)
+        accepted_dataset_hashes = {target["dataset_sha256"], *target["dataset_manifest_sha256s"]}
+        if dataset_manifest_sha256 not in accepted_dataset_hashes:
+            raise ValueError("dataset_manifest SHA-256 does not match an allowlisted dataset pin")
     except (OSError, KeyError, TypeError, ValueError) as error:
         raise ConfigurationError(f"Invalid benchmark configuration: {error}") from error
 
@@ -263,11 +286,13 @@ def run_pipeline(
         "ligands_sha256": sha256_file(ligand_path),
         "receptor_sha256": sha256_file(receptor_pdb),
         "receptor_pdbqt_sha256": sha256_file(receptor_pdbqt),
+        "allowlist_pack_sha256": target_pack_sha256,
         "pocket_box": {"center": center, "size": size},
     }
-    if dataset_manifest_sha256 is not None:
-        input_hashes["dataset_manifest_sha256"] = dataset_manifest_sha256
+    input_hashes["dataset_manifest_sha256"] = dataset_manifest_sha256
     signature = _input_signature(
+        allowlist_id=allowlist_id,
+        pack_sha256=target_pack_sha256,
         target_id=config["target_id"],
         input_hashes=input_hashes,
         global_seed=global_seed,
@@ -290,7 +315,7 @@ def run_pipeline(
     manifest = build_manifest(
         run_id=run_id,
         target_id=config["target_id"],
-        allowlist_id="academic-safe-targets-v1",
+        allowlist_id=allowlist_id,
         input_hashes=input_hashes,
         environment=environment,
         determinism={
@@ -333,19 +358,23 @@ def run_pipeline(
         for index, source in enumerate(records, 1)
     ]
 
-    if not resume:
-        pose_dir = _prepare_output(output, resume=False)
-    else:
-        pose_dir = None
+    try:
+        previous_generation = resolve_generation_dir(output) if resume else None
+        generation = create_generation_directory(output)
+        if resume and previous_generation is not None:
+            copy_sqlite_database(previous_generation / "results.sqlite", generation / "results.sqlite")
+    except GenerationError as error:
+        raise ConfigurationError(str(error)) from error
+    pose_dir = generation / "poses"
     results: list[dict[str, Any] | None] = [None] * len(records)
     indexed_errors: list[tuple[int, int, dict[str, Any]]] = []
     cache_hits = 0
     cache_misses = 0
-    database_path = output / "results.sqlite"
+    database_path = generation / "results.sqlite"
     with SQLiteWriter(database_path) as writer:
         previous_run_ids = writer.list_run_ids()
         previous_manifest = writer.get_run_manifest(run_id)
-        if previous_run_ids and not resume and previous_run_ids:
+        if previous_run_ids and not resume:
             raise ConfigurationError("Output database already contains a run; use --resume for the same inputs")
         if resume and any(existing_id != run_id for existing_id in previous_run_ids):
             raise ConfigurationError("Resume database contains a different run_id")
@@ -354,13 +383,9 @@ def run_pipeline(
                 raise ConfigurationError("Resume inputs or deterministic settings differ from the stored run")
         elif resume and previous_run_ids:
             raise ConfigurationError("Resume database lacks a Stage6 input signature")
-        if resume:
-            pose_dir = _prepare_output(output, resume=True)
         writer.upsert_run(run_id, manifest["created_at_utc"], manifest)
         writer.commit()
 
-        if pose_dir is None:
-            raise RuntimeError("Output pose directory was not prepared")
         for worker_result in iter_worker_results(tasks, workers):
             index = worker_result["index"]
             row = worker_result["result"]
@@ -425,16 +450,24 @@ def run_pipeline(
             "sqlite_writer": "parent_process_only",
             "worker_tmpdir_scope": "per_worker_and_per_ligand",
         }
-        _write_jsonl(output / "ligand_result.jsonl", final_results)
-        _write_jsonl(output / "errors.jsonl", errors)
-        _write_json(output / "benchmark_report.json", benchmark)
-        _write_json(output / "stage6_execution.json", execution_report)
+        _write_jsonl(generation / "ligand_result.jsonl", final_results)
+        _write_jsonl(generation / "errors.jsonl", errors)
+        _write_json(generation / "benchmark_report.json", benchmark)
+        _write_json(generation / "stage6_execution.json", execution_report)
         manifest["counts"] = counts
         manifest["artifact_sha256"] = {
-            name: sha256_file(output / name)
+            name: sha256_file(generation / name)
             for name in ("ligand_result.jsonl", "errors.jsonl", "benchmark_report.json", "stage6_execution.json")
         }
-        _write_json(output / "run_manifest.json", manifest)
+        manifest_bytes = canonical_manifest_bytes(manifest)
+        (generation / "run_manifest.json").write_bytes(manifest_bytes)
+        (generation / MANIFEST_SIDECAR).write_text(
+            hashlib.sha256(manifest_bytes).hexdigest() + "\n", encoding="ascii"
+        )
         writer.upsert_run(run_id, manifest["created_at_utc"], manifest)
         writer.commit()
+    try:
+        publish_generation(output, generation)
+    except GenerationError as error:
+        raise ConfigurationError(str(error)) from error
     return int(process_exit_code(counts["input_ligands"], counts["dock_succeeded"]))
