@@ -93,8 +93,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             return run_preflight(args.config, args.out, args.cpu)
         if args.command == "verify":
             return verify_run_directory(args.run_dir)
-        print("verify-repro is not implemented in this stage", file=sys.stderr)
-        return int(ProcessExitCode.CONFIG_INVALID)
+        from dockseal.repro import compare_runs
+        summary = compare_runs(args.ref, args.cand)
+        print(json.dumps(summary, sort_keys=True, indent=2))
+        return int(ProcessExitCode.OK if summary["passed"] else ProcessExitCode.CONFIG_INVALID)
     except SecurityDeniedError as error:
         print(str(error), file=sys.stderr)
         return int(ProcessExitCode.SECURITY_DENIED)

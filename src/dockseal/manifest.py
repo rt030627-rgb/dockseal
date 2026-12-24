@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import platform
 from collections.abc import Mapping
 from datetime import UTC, datetime
@@ -30,9 +31,14 @@ class ManifestValidationError(ValueError):
 
 
 def environment_info() -> dict[str, str]:
+    system = platform.system().lower()
+    machine = platform.machine().lower()
+    architecture = {"x86_64": "amd64", "amd64": "amd64", "aarch64": "arm64", "arm64": "arm64"}.get(machine, machine)
     return {
-        "platform": platform.system().lower(),
-        "arch": platform.machine().lower(),
+        "platform": system,
+        "arch": machine,
+        "platform_arch": f"{system}/{architecture}",
+        "container_image_digest": os.environ.get("DOCKSEAL_CONTAINER_DIGEST", "uncontainerized"),
         "python_version": platform.python_version(),
     }
 
@@ -55,6 +61,7 @@ def build_manifest(
         "vina_num_modes": 9,
         "vina_cpu_per_worker": 1,
         "score_rounding_decimals": 2,
+        "ef1_cutoff_rule": "floor",
         "ranking_tiebreaker": ["best_affinity_kcal_mol_rounded", "ligand_id"],
     }
     det.update(determinism or {})

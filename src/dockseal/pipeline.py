@@ -113,15 +113,29 @@ def run_pipeline(config: dict[str, Any], target: dict[str, Any], output: Path, c
         ligand_path = Path(files["ligands"])
         receptor_pdb = Path(files["receptor_pdb"])
         receptor_pdbqt = Path(files["receptor_pdbqt"])
+        dataset_manifest_path = Path(files["dataset_manifest"]) if files.get("dataset_manifest") else None
         center = tuple(float(x) for x in target["box_center"])
         size = tuple(float(x) for x in target["box_size"])
         global_seed = config["global_seed"]
         expected_count = config["ligand_count"]
+        expected_active_count = config.get("active_count")
+        expected_inactive_count = config.get("inactive_count")
+        run_id = config.get("run_id", "dockseal-tiny")
+        ef1_cutoff_rule = config.get("ef1_cutoff_rule", "floor")
+        known_active_ligand_id = config.get("known_active_ligand_id")
         timeout = float(config.get("timeout_seconds", 300))
         exhaustiveness = int(config.get("exhaustiveness", 8))
         n_poses = int(config.get("num_modes", 9))
         if type(global_seed) is not int or type(expected_count) is not int or expected_count < 1:
             raise ValueError("global_seed and ligand_count must be integers")
+        if any(value is not None and (type(value) is not int or value < 0) for value in (expected_active_count, expected_inactive_count)):
+            raise ValueError("active_count and inactive_count must be nonnegative integers")
+        if not isinstance(run_id, str) or not run_id.strip():
+            raise ValueError("run_id must be a non-empty string")
+        if ef1_cutoff_rule != "floor":
+            raise ValueError("ef1_cutoff_rule must be 'floor'")
+        if known_active_ligand_id is not None and (not isinstance(known_active_ligand_id, str) or not known_active_ligand_id):
+            raise ValueError("known_active_ligand_id must be a non-empty string when configured")
         if len(center) != 3 or len(size) != 3 or any(not math.isfinite(x) for x in center + size):
             raise ValueError("target box must contain finite 3D coordinates")
         if any(x <= 0 for x in size):
@@ -129,9 +143,16 @@ def run_pipeline(config: dict[str, Any], target: dict[str, Any], output: Path, c
         for path, key in ((receptor_pdb, "receptor_pdb_sha256"), (receptor_pdbqt, "receptor_pdbqt_sha256")):
             if sha256_file(path) != target[key]:
                 raise ValueError(f"{key} does not match the allowlisted structure")
+        dataset_manifest_sha256 = sha256_file(dataset_manifest_path) if dataset_manifest_path is not None else None
     except (OSError, KeyError, TypeError, ValueError) as error:
         raise ConfigurationError(f"Invalid benchmark configuration: {error}") from error
     records = _ligands(ligand_path, expected_count)
+    input_actives = sum(record["active"] is True for record in records)
+    input_inactives = len(records) - input_actives
+    if expected_active_count is not None and input_actives != expected_active_count:
+        raise ConfigurationError(f"Expected {expected_active_count} active ligands, found {input_actives}")
+    if expected_inactive_count is not None and input_inactives != expected_inactive_count:
+        raise ConfigurationError(f"Expected {expected_inactive_count} inactive ligands, found {input_inactives}")
     receptor_atoms = _receptor_atoms(receptor_pdb)
     validate_box_sanity(receptor_atoms, center, minimum_heavy_atoms=10)
     if output.exists() and any(output.iterdir()):
@@ -141,7 +162,7 @@ def run_pipeline(config: dict[str, Any], target: dict[str, Any], output: Path, c
     pose_dir.mkdir()
     results: list[dict[str, Any]] = []
     errors: list[dict[str, Any]] = []
-    counts = {"input_ligands": len(records), "prep_succeeded": 0, "prep_failed": 0, "dock_succeeded": 0, "dock_failed": 0, "posebusters_failed": 0}
+    counts = {"input_ligands": len(records), "input_actives": input_actives, "input_inactives": input_inactives, "prep_succeeded": 0, "prep_failed": 0, "dock_succeeded": 0, "dock_failed": 0, "posebusters_failed": 0}
     for index, source in enumerate(records, 1):
         ligand_id = source["ligand_id"]
         result: dict[str, Any] = {"ligand_id": ligand_id, "input_smiles": source["smiles"], "active": source["active"]}
@@ -189,14 +210,18 @@ def run_pipeline(config: dict[str, Any], target: dict[str, Any], output: Path, c
         print(f"Completed ligand {index}/{len(records)}: {ligand_id} {result['record_status']}", flush=True)
     assert_conservation(counts["input_ligands"], counts["prep_succeeded"], counts["prep_failed"], counts["dock_succeeded"], counts["dock_failed"])
     scored = [row for row in results if row.get("record_status") == "OK"]
-    benchmark = calculate_metrics(scored)
+    benchmark = calculate_metrics(scored, known_active_ligand_id=known_active_ligand_id)
+    benchmark["population"].update({"input_n": len(records), "input_actives": input_actives, "input_inactives": input_inactives, "ranking_eligible_actives": sum(row["active"] is True for row in scored), "ef1_cutoff_rule": ef1_cutoff_rule})
     benchmark["exclusions"] = {"all_input": len(records), "ranking_eligible": len(scored), "rule": "exclude failed preparation/docking, failed PoseBusters, and pocket-sanity warnings"}
     _write_jsonl(output / "ligand_result.jsonl", results)
     _write_jsonl(output / "errors.jsonl", errors)
     _write_json(output / "benchmark_report.json", benchmark)
     environment = environment_info()
     environment["installed_versions"] = versions
-    manifest = build_manifest(run_id="dockseal-tiny", target_id=config["target_id"], allowlist_id="academic-safe-targets-v1", input_hashes={"ligands_sha256": sha256_file(ligand_path), "receptor_sha256": sha256_file(receptor_pdb), "receptor_pdbqt_sha256": sha256_file(receptor_pdbqt), "pocket_box": {"center": center, "size": size}}, environment=environment, determinism={"global_seed": global_seed, "vina_cpu_per_worker": cpu, "vina_exhaustiveness": exhaustiveness, "vina_num_modes": n_poses, "score_rounding_decimals": 2}, counts=counts)
+    input_hashes = {"ligands_sha256": sha256_file(ligand_path), "receptor_sha256": sha256_file(receptor_pdb), "receptor_pdbqt_sha256": sha256_file(receptor_pdbqt), "pocket_box": {"center": center, "size": size}}
+    if dataset_manifest_sha256 is not None:
+        input_hashes["dataset_manifest_sha256"] = dataset_manifest_sha256
+    manifest = build_manifest(run_id=run_id, target_id=config["target_id"], allowlist_id="academic-safe-targets-v1", input_hashes=input_hashes, environment=environment, determinism={"global_seed": global_seed, "vina_cpu_per_worker": cpu, "vina_exhaustiveness": exhaustiveness, "vina_num_modes": n_poses, "score_rounding_decimals": 2, "ef1_cutoff_rule": ef1_cutoff_rule}, counts=counts)
     manifest["artifact_sha256"] = {name: sha256_file(output / name) for name in ("ligand_result.jsonl", "errors.jsonl", "benchmark_report.json")}
     _write_json(output / "run_manifest.json", manifest)
     with SQLiteWriter(output / "results.sqlite") as writer:

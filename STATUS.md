@@ -2,8 +2,8 @@
 
 - Current Stage: Stage 5
 - Active Branch: feat/phase1-mvp
-- Last Verified Commit: b7e745f (Stage 4 report checkpoint; local gates passed)
-- CI Status: GREEN (GitHub Actions run 51399489181 on 9fbc277)
+- Last Verified Commit: dd8af33 (Stage 4 base; Stage 5 local validation complete)
+- CI Status: PENDING (Stage 5 checkpoint)
 - Blocking Gate: NONE
 - Score Rounding Decimals: 2 (verified: all 50 Vina REMARK values use 3 decimal places)
 
@@ -13,7 +13,7 @@
 - [x] Stage 2: GitHub Actions CI & Security Gate
 - [x] Stage 3: Environment Pinning & Tiny Vertical Slice
 - [x] Stage 4: Determinism & Thread-Count Experiment
-- [ ] Stage 5: Phase 1 Grading (TP53 & ESR_antago)
+- [x] Stage 5: Phase 1 Grading (TP53 & ESR_antago)
 - [ ] Stage 6: Phase 2 Auto-Gate (Worker Pool, Cache, Reranker)
 - [ ] Stage 7: Release Hygiene & Post-1 Evidence Pack
 
@@ -34,3 +34,9 @@
 - Stage 4 passed on Linux x86_64, Python 3.11.16, Vina 1.2.7, seed 42. CPU1_A reused the Stage 3 run, CPU1_B and CPU4 were new executions; all three `dockseal verify` checks passed with 50 inputs, 50 prep successes, 50 dock successes, and one PoseBusters exclusion.
 - CPU1_A and CPU1_B normalized manifests and JSONL matched; normalized JSONL SHA-256 is `3748e5c5c0ca24e9b5571142e33a3a9322a4a54190e26200007e5f2c7cc3b381`. CPU1_A versus CPU4 had 50/50 exact score matches, maximum difference 0 kcal/mol, byte-identical PDBQT and SDF poses 50/50 each, and the same top 1% ligand with zero set changes. Full report: `docs/determinism-report.md`.
 - GitHub Actions runs 51387477819 and 51387650406 failed because the pytest console entry point could not import `scripts` in `tests/test_license_audit.py`. Commit `7f300d3` switched the test to file-path module loading. Run 51397537258 passed 50 tests but found runner setuptools 79.0.1 versus `uv.lock` 84.2.1. Commit `9fbc277` pins setuptools 84.2.1 in the CI install step; run 51399489181 passed Ruff, all 51 tests, silent-exception scan, Markdown scan, and license audit.
+- Stage 5 full runs used all official T/V records without sampling, `--cpu 4`, seed 42, exhaustiveness 8, and 9 modes. Stage 4 had exact CPU1/CPU4 equality for all 50 test ligands. Interrupted CPU1 partial outputs remain separated and excluded from grading under `/tmp/dockseal_stage5_runs/tp53_cpu1_partial_20261224_0517` and `/tmp/dockseal_stage5_runs/esr_antago_cpu1_partial_20261224_0517`.
+- TP53 full run `/tmp/dockseal_stage5_runs/tp53_full` passed `dockseal verify` with 3,409 unique rows and 3,409 SDF/PDBQT pose pairs. It contains 64 active and 3,345 inactive inputs; 3,259 are ranking eligible and 150 are excluded. `errors.jsonl` has 154 entries for 150 unique excluded ligand IDs, all present in the result rows. Metrics: EF1 5.1785, EF5 3.4097, ROC-AUC 0.6454, BEDROC alpha 20 0.1747, score/MW Pearson -0.5682, Null-1 MW EF1 0.0, and Null-2 Morgan Tanimoto EF1 1.7554.
+- ESR_antago full run `/tmp/dockseal_stage5_runs/esr_antago_full` passed `dockseal verify` with 3,908 unique rows and 3,907 SDF/PDBQT pose pairs. It contains 88 active and 3,820 inactive inputs; 3,636 are ranking eligible, 271 are flagged, and one preparation failure is recorded. `errors.jsonl` has 285 entries for 272 unique excluded ligand IDs, all present in the result rows. Metrics: EF1 2.4337, EF5 1.6942, ROC-AUC 0.6580, BEDROC alpha 20 0.1305, score/MW Pearson -0.5804, Null-1 MW EF1 0.0, and Null-2 Morgan Tanimoto EF1 0.0. The Hard Stop is cleared because EF1 is greater than 1.0 and greater than Null-2.
+- Final Stage 5 local checks passed: Ruff, 57 tests, license audit for 17 runtime dependencies, zero silent-exception violations, zero Markdown em-dash violations, JSON notebook validation, full-run `dockseal verify`, input/hash/count/pose/error conservation, and `git diff --check`.
+- Run manifests record `linux/amd64`, Python 3.11.16, seed 42, CPU4, exhaustiveness 8, 9 modes, and `container_image_digest=uncontainerized`. The actual ARM64 comparison remains unexecuted; Docker and Podman are unavailable here. `docs/cross-arch-guide.md` and `notebooks/dockseal_colab_cross_check.ipynb` provide the procedure, and no ARM64 result is claimed.
+- Stage 5 implementation and final status are ready for the authorized checkpoint push to `feat/phase1-mvp`. CI remains pending for that checkpoint; Stage 6 starts only after the pushed Stage 5 commit is green.
