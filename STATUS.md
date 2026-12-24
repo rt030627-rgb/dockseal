@@ -1,9 +1,9 @@
 # DockSeal Execution Status
 
-- Current Stage: Stage H2 complete; H3 not started
+- Current Stage: Stage H3 complete; approved H1-H3 work complete
 - Active Branch: feat/human-friendly-packs
-- Last Verified Commit: `29568f64547a4839e84cd40ecef44c14b1e6a576` (H2 code checkpoint)
-- CI Status: GREEN, GitHub Actions run `51598975084` for the H2 code checkpoint
+- Last Verified Commit: `2e289522682d473f78757cc85bb10a5e531c05b9` (H3 code checkpoint)
+- CI Status: GREEN, GitHub Actions run `51603082679` for the H3 code checkpoint
 - Blocking Gate: NONE
 - Score Rounding Decimals: 2; ROC-AUC rounds pair scores before comparison and gives half credit to ties
 
@@ -19,7 +19,7 @@
 - [x] Stage H0: Core hardening, local gates, and GitHub Actions run `51594559607`
 - [x] Stage H1: Human-readable CSV and RESULT.md export, CI run `51597507622`
 - [x] Stage H2: Human-friendly target packs and allowlist-gated execution, CI run `51598975084`
-- [ ] Stage H3: Not started
+- [x] Stage H3: Cache-only recovery and Colab pack runner, CI run `51603082679`
 
 ## Stage H0 Completion Record
 
@@ -50,6 +50,16 @@
 - H2 tests cover PDB/chain/box/receptor/dataset pin mutations, unlisted targets, self-approval claims, malformed box and digest values, actual ligand-file mismatch, and run-to-pipeline handoff. The handoff test uses a pipeline stub; no full docking run was repeated in H2.
 - Local gates passed: `uv sync --locked`, Ruff, 122 tests, runtime license audit for 17 dependencies, zero silent-exception findings across `src/`, `scripts/`, and `tests/`, zero U+2014 findings across 77 scanned files, both pack validations, and `git diff --check`. The wheel test built a wheel, extracted it into a temporary location outside the repository, and loaded its bundled allowlist through `importlib.resources`.
 - `PACK_TEMPLATE.md` includes the official Antigravity path **Plugins > Marketplace > Science** for Structural Biology, Chemistry, and Scientific Literature; see [official Marketplace instructions](https://antigravity.google/docs/marketplace/) and [Science shelf overview](https://antigravity.google/use-cases/science/).
+
+## Stage H3 Completion Record
+
+- H3 code checkpoint `2e289522682d473f78757cc85bb10a5e531c05b9` was pushed to `feat/human-friendly-packs`; GitHub Actions run `51603082679` passed the quality-and-safety job, including locked sync, Ruff, unit tests, silent-exception scan, Markdown character scan, and runtime license audit.
+- `notebooks/dockseal_colab_pack_runner.ipynb` follows the approved order: environment check, Drive mount, fixed branch and `uv sync --locked`, pack selection, verified input download, local cache restore, local run with periodic cache snapshots and `--resume`, completed-generation verification, then CSV/`RESULT.md` export and verified result archive. DockSeal commands use the locked `.venv` interpreter/entry point; SciPy 1.17.1, Meeko 0.7.1, and pandas 3.1.2 remain exact pins.
+- Recovery is limited to SHA-256-verified `.dockseal_cache` entries. The recovery snapshot area in Drive holds only cache snapshots, never live SQLite/WAL files or active/partial generations. Restore creates a new local output containing only `.dockseal_cache`; damaged entries retain Exit 50. `linux/amd64` and `linux/arm64` caches are separate. H0 `.dockseal_generations` / `.dockseal_active` publication is unchanged, and incomplete generations are never promoted.
+- The regression test interrupts after one completed cacheable ligand, snapshots and restores only cache, then calls the actual pipeline with `--resume`: the completed ligand is a cache hit with no Vina re-call, the new ligand is a miss, and execution publishes the active completed generation. The same integration test verifies a completed result archive using the SQLite backup API, with no cache or worker artifacts included.
+- Local gates passed: `uv sync --locked`; full-repository Ruff; format check for the H3 helper and tests; 127 tests (5 H3 recovery/notebook tests); license audit for 17 runtime dependencies; zero silent-exception findings; zero U+2014 findings across 80 files; TP53 and ESR_antago pack validation; notebook JSON, cell-order, and code-cell AST checks; exact dependency-pin check; and `git diff --check`.
+- The corrected ESR_antago receipt hashes are source dataset manifest `1f8ca1a5e995dab1f02b3e2b2d8a8e0ecdc32a4686f02b5c1eab3772e9a63210` and run manifest `78bf38200b721f10eaa2d6a1fc2df11e496da1037a5a99edcbda985c330cb0b8`; both are 64-character lowercase SHA-256 values.
+- Not executed: a real Colab run or GPU runtime, an ARM64 measurement, and a Docker build. No full-target docking performance or scientific efficacy claim is made.
 
 ## Open Notes / Decisions
 - Stage 6 ablation is pre-registered to use the published zero-violation Rule of Five as a target-independent evaluation filter: MW <= 500 Da, HBD <= 5, HBA <= 10, and calculated LogP <= 5. Sources: Lipinski et al. (1997), https://pubmed.ncbi.nlm.nih.gov/11259830/ ; Benet et al. (2016), https://pmc.ncbi.nlm.nih.gov/articles/PMC4910824/ . This is an absorption/permeation-risk heuristic, not a docking-efficacy claim. Active-recall loss is 1 minus the active count retained divided by active count in the completed-docking baseline; failed preparation/docking rows are outside this ablation denominator.
