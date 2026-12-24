@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import sqlite3
 import sys
 from collections.abc import Sequence
 from pathlib import Path
@@ -11,6 +12,7 @@ from typing import Any
 
 import yaml
 
+from dockseal.cache import CacheCorruptError
 from dockseal.exit_codes import ProcessExitCode
 from dockseal.manifest import (
     EnvironmentMismatchError,
@@ -46,15 +48,23 @@ def parse_target_id(config_path: Path) -> str:
     return load_config(config_path)["target_id"]
 
 
-def run_preflight(config_path: Path, output: Path | None = None, cpu: int = 1) -> int:
+def run_preflight(
+    config_path: Path,
+    output: Path | None = None,
+    cpu: int = 1,
+    workers: int = 1,
+    resume: bool = False,
+) -> int:
     config = load_config(config_path)
     target = authorize_target(config["target_id"])
     if output is None:
         raise ConfigurationError("--out is required for an authorized run")
     if cpu < 1:
         raise ConfigurationError("--cpu must be a positive integer")
+    if workers < 1:
+        raise ConfigurationError("--workers must be a positive integer")
     from dockseal.pipeline import run_pipeline
-    return run_pipeline(config, target, output, cpu)
+    return run_pipeline(config, target, output, cpu, workers=workers, resume=resume)
 
 
 def verify_run_directory(run_dir: Path) -> int:
@@ -77,6 +87,8 @@ def build_parser() -> argparse.ArgumentParser:
     run_parser.add_argument("--config", required=True, type=Path)
     run_parser.add_argument("--out", type=Path)
     run_parser.add_argument("--cpu", type=int, default=1)
+    run_parser.add_argument("--workers", type=int, default=1)
+    run_parser.add_argument("--resume", action="store_true")
     verify_parser = subparsers.add_parser("verify", help="validate a run manifest and artifacts")
     verify_parser.add_argument("--run-dir", required=True, type=Path)
     repro_parser = subparsers.add_parser("verify-repro", help="compare two completed run directories")
@@ -90,7 +102,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         if args.command == "run":
-            return run_preflight(args.config, args.out, args.cpu)
+            return run_preflight(args.config, args.out, args.cpu, args.workers, args.resume)
         if args.command == "verify":
             return verify_run_directory(args.run_dir)
         from dockseal.repro import compare_runs
@@ -103,6 +115,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     except EnvironmentMismatchError as error:
         print(str(error), file=sys.stderr)
         return int(ProcessExitCode.ENVIRONMENT_MISMATCH)
+    except CacheCorruptError as error:
+        print(str(error), file=sys.stderr)
+        return int(ProcessExitCode.CACHE_CORRUPT)
+    except sqlite3.Error as error:
+        print(f"SQLite operation failed: {error}", file=sys.stderr)
+        return int(ProcessExitCode.CONFIG_INVALID)
     except (ConfigurationError, ManifestValidationError, RunVerificationError, ValueError) as error:
         print(str(error), file=sys.stderr)
         return int(ProcessExitCode.CONFIG_INVALID)

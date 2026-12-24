@@ -19,16 +19,24 @@ DockSeal은 공개된 구조생물학 자료와 물리 기반 도킹 도구를 �
 ## 아키텍처 개요
 
 1. 허용 목록과 실행 설정을 확인하는 보안 게이트
-2. 고정 환경에서의 리간드 전처리와 단일 코어 도킹
+2. 고정 환경에서의 리간드 전처리와 Vina 도킹 작업자 풀
 3. 포즈 검증, 결과 및 실패 로그 기록
 4. 실행 매니페스트와 벤치마크 지표 생성
-5. 별도 단계에서 재현성 비교, 작업자 병렬화, 캐시 및 재랭킹 검토
+5. 재현성 비교, 아키텍처 범위 캐시, 재개, 표적 분리 재랭킹
 
-같은 아키텍처에서 동일 환경과 설정을 이용한 결과와 다른 아키텍처의 결과는 구분해 보고합니다. 아키텍처가 다르면 캐시를 공유하지 않습니다. 다른 기계에서 첫 실행의 캐시 적중률 0은 설계에 따른 결과입니다.
+같은 아키텍처에서 동일 환경과 설정을 이용한 결과와 다른 아키텍처의 결과는 구분해 보고합니다. 아키텍처가 다르면 캐시를 공유하지 않습니다. 다른 기계에서 첫 실행의 캐시 적중률 0은 설계에 따른 결과입니다. 캐시 키에는 receptor PDBQT, ligand PDBQT, 포켓 박스, Vina 버전, seed, Vina CPU 스레드 수, 플랫폼/아키텍처를 포함합니다. 캐시 엔트리의 손상이나 SHA-256 불일치는 종료 코드 50 `CACHE_CORRUPT`로 처리합니다.
 
 ## 사용
 
-CLI 계약은 `dockseal run`, `dockseal verify`, `dockseal verify-repro`입니다. 각 명령은 해당 구현 단계가 완료된 뒤 사용할 수 있습니다. 현재 설치 및 실행 절차는 단계별 구현과 함께 갱신합니다.
+`--cpu`는 Vina 작업자 하나의 스레드 수이고 `--workers`는 병렬 프로세스 수입니다. 작업 재개는 같은 출력 디렉터리와 동일 입력 서명을 사용합니다. 워커는 결과만 반환하고 포즈 파일과 SQLite WAL 데이터베이스는 부모 프로세스가 기록합니다.
+
+```bash
+dockseal run --config configs/tiny.yaml --cpu 1 --workers 2 --out /tmp/dockseal-tiny
+dockseal run --config configs/tiny.yaml --cpu 1 --workers 2 --resume --out /tmp/dockseal-tiny
+dockseal verify --run-dir /tmp/dockseal-tiny
+```
+
+`scripts/stage6_evaluation.py`는 TP53 학습 후 ESR_antago 평가와 ESR_antago 학습 후 TP53 평가만 허용합니다. 표적 평가 데이터는 피처 표준화나 모델 적합에 사용하지 않습니다. 물리화학 ablation은 출판된 Rule of Five의 0-위반 기준(MW <= 500 Da, HBD <= 5, HBA <= 10, LogP <= 5)을 사용하며, 도킹 효능의 주장으로 해석하지 않습니다. CLI 계약은 `dockseal run`, `dockseal verify`, `dockseal verify-repro`입니다.
 
 ## 책임 있는 사용
 

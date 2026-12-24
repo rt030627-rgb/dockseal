@@ -1,0 +1,328 @@
+{
+  "ablation": {
+    "all_three_enabled": {
+      "active_recall": 0.875,
+      "active_recall_loss": 0.125,
+      "active_retained": 77,
+      "ef1": 2.6077922077922073,
+      "posebusters_enabled": true,
+      "records_retained": 3514,
+      "reranker_enabled": true,
+      "rule_of_five_enabled": true
+    },
+    "baseline": {
+      "active_recall": 1.0,
+      "active_recall_loss": 0.0,
+      "active_retained": 88,
+      "ef1": 2.276806526806527,
+      "posebusters_enabled": false,
+      "records_retained": 3907,
+      "reranker_enabled": false,
+      "rule_of_five_enabled": false
+    },
+    "posebusters_and_reranker": {
+      "active_recall": 0.9545454545454546,
+      "active_recall_loss": 0.045454545454545414,
+      "active_retained": 84,
+      "ef1": 1.2099867724867726,
+      "posebusters_enabled": true,
+      "records_retained": 3659,
+      "reranker_enabled": true,
+      "rule_of_five_enabled": false
+    },
+    "posebusters_and_rule_of_five": {
+      "active_recall": 0.875,
+      "active_recall_loss": 0.125,
+      "active_retained": 77,
+      "ef1": 2.6077922077922073,
+      "posebusters_enabled": true,
+      "records_retained": 3514,
+      "reranker_enabled": false,
+      "rule_of_five_enabled": true
+    },
+    "posebusters_only": {
+      "active_recall": 0.9545454545454546,
+      "active_recall_loss": 0.045454545454545414,
+      "active_retained": 84,
+      "ef1": 2.419973544973545,
+      "posebusters_enabled": true,
+      "records_retained": 3659,
+      "reranker_enabled": false,
+      "rule_of_five_enabled": false
+    },
+    "reranker_only": {
+      "active_recall": 1.0,
+      "active_recall_loss": 0.0,
+      "active_retained": 88,
+      "ef1": 1.1384032634032635,
+      "posebusters_enabled": false,
+      "records_retained": 3907,
+      "reranker_enabled": true,
+      "rule_of_five_enabled": false
+    },
+    "rule_of_five_and_reranker": {
+      "active_recall": 0.9090909090909091,
+      "active_recall_loss": 0.09090909090909094,
+      "active_retained": 80,
+      "ef1": 2.5222972972972975,
+      "posebusters_enabled": false,
+      "records_retained": 3733,
+      "reranker_enabled": true,
+      "rule_of_five_enabled": true
+    },
+    "rule_of_five_only": {
+      "active_recall": 0.9090909090909091,
+      "active_recall_loss": 0.09090909090909094,
+      "active_retained": 80,
+      "ef1": 2.5222972972972975,
+      "posebusters_enabled": false,
+      "records_retained": 3733,
+      "reranker_enabled": false,
+      "rule_of_five_enabled": true
+    }
+  },
+  "evaluation_protocol": {
+    "active_recall_loss_denominator": "\ud544\ud130 \uc801\uc6a9 \uc804 \uc644\ub8cc \ub3c4\ud0b9 \ubc0f \uc720\ud6a8 \ud53c\ucc98\ub97c \uac16\ucd98 \ud65c\uc131\ubb3c\uc9c8 \uc218",
+    "cross_target_directions_only": true,
+    "same_target_random_split": false,
+    "standardization_fit_on_training_target_only": true
+  },
+  "evaluations": {
+    "ESR_antago->TP53": {
+      "ablation": {
+        "all_three_enabled": {
+          "active_recall": 0.9375,
+          "active_recall_loss": 0.0625,
+          "active_retained": 60,
+          "ef1": 1.7123655913978495,
+          "posebusters_enabled": true,
+          "records_retained": 3185,
+          "reranker_enabled": true,
+          "rule_of_five_enabled": true
+        },
+        "baseline": {
+          "active_recall": 1.0,
+          "active_recall_loss": 0.0,
+          "active_retained": 64,
+          "ef1": 4.699908088235294,
+          "posebusters_enabled": false,
+          "records_retained": 3409,
+          "reranker_enabled": false,
+          "rule_of_five_enabled": false
+        },
+        "posebusters_and_reranker": {
+          "active_recall": 0.984375,
+          "active_recall_loss": 0.015625,
+          "active_retained": 63,
+          "ef1": 4.761904761904762,
+          "posebusters_enabled": true,
+          "records_retained": 3300,
+          "reranker_enabled": true,
+          "rule_of_five_enabled": false
+        },
+        "posebusters_and_rule_of_five": {
+          "active_recall": 0.9375,
+          "active_recall_loss": 0.0625,
+          "active_retained": 60,
+          "ef1": 1.7123655913978495,
+          "posebusters_enabled": true,
+          "records_retained": 3185,
+          "reranker_enabled": false,
+          "rule_of_five_enabled": true
+        },
+        "posebusters_only": {
+          "active_recall": 0.984375,
+          "active_recall_loss": 0.015625,
+          "active_retained": 63,
+          "ef1": 4.761904761904762,
+          "posebusters_enabled": true,
+          "records_retained": 3300,
+          "reranker_enabled": false,
+          "rule_of_five_enabled": false
+        },
+        "reranker_only": {
+          "active_recall": 1.0,
+          "active_recall_loss": 0.0,
+          "active_retained": 64,
+          "ef1": 4.699908088235294,
+          "posebusters_enabled": false,
+          "records_retained": 3409,
+          "reranker_enabled": true,
+          "rule_of_five_enabled": false
+        },
+        "rule_of_five_and_reranker": {
+          "active_recall": 0.953125,
+          "active_recall_loss": 0.046875,
+          "active_retained": 61,
+          "ef1": 1.6844262295081966,
+          "posebusters_enabled": false,
+          "records_retained": 3288,
+          "reranker_enabled": true,
+          "rule_of_five_enabled": true
+        },
+        "rule_of_five_only": {
+          "active_recall": 0.953125,
+          "active_recall_loss": 0.046875,
+          "active_retained": 61,
+          "ef1": 1.6844262295081966,
+          "posebusters_enabled": false,
+          "records_retained": 3288,
+          "reranker_enabled": false,
+          "rule_of_five_enabled": true
+        }
+      },
+      "filter_note": "Rule of Five \ubc0f PoseBusters\ub294 \ud3c9\uac00\uc6a9 \ud734\ub9ac\uc2a4\ud2f1\uc774\uba70 \ub3c4\ud0b9 \ud6a8\ub2a5 \uc8fc\uc7a5\uc73c\ub85c \ud574\uc11d\ud558\uc9c0 \uc54a\uc2b5\ub2c8\ub2e4.",
+      "model": {
+        "l2": 0.01,
+        "learning_rate": 0.05,
+        "optimizer": "deterministic_fixed_step_gradient_descent",
+        "standardization_fit_on": "ESR_antago",
+        "steps": 2500,
+        "type": "logistic_regression"
+      },
+      "population": {
+        "test_completed_active": 64,
+        "test_completed_docking": 3409,
+        "train_completed_active": 88,
+        "train_completed_docking": 3907
+      },
+      "target_split": "ESR_antago->TP53",
+      "test_target": "TP53",
+      "train_target": "ESR_antago"
+    },
+    "TP53->ESR_antago": {
+      "ablation": {
+        "all_three_enabled": {
+          "active_recall": 0.875,
+          "active_recall_loss": 0.125,
+          "active_retained": 77,
+          "ef1": 2.6077922077922073,
+          "posebusters_enabled": true,
+          "records_retained": 3514,
+          "reranker_enabled": true,
+          "rule_of_five_enabled": true
+        },
+        "baseline": {
+          "active_recall": 1.0,
+          "active_recall_loss": 0.0,
+          "active_retained": 88,
+          "ef1": 2.276806526806527,
+          "posebusters_enabled": false,
+          "records_retained": 3907,
+          "reranker_enabled": false,
+          "rule_of_five_enabled": false
+        },
+        "posebusters_and_reranker": {
+          "active_recall": 0.9545454545454546,
+          "active_recall_loss": 0.045454545454545414,
+          "active_retained": 84,
+          "ef1": 1.2099867724867726,
+          "posebusters_enabled": true,
+          "records_retained": 3659,
+          "reranker_enabled": true,
+          "rule_of_five_enabled": false
+        },
+        "posebusters_and_rule_of_five": {
+          "active_recall": 0.875,
+          "active_recall_loss": 0.125,
+          "active_retained": 77,
+          "ef1": 2.6077922077922073,
+          "posebusters_enabled": true,
+          "records_retained": 3514,
+          "reranker_enabled": false,
+          "rule_of_five_enabled": true
+        },
+        "posebusters_only": {
+          "active_recall": 0.9545454545454546,
+          "active_recall_loss": 0.045454545454545414,
+          "active_retained": 84,
+          "ef1": 2.419973544973545,
+          "posebusters_enabled": true,
+          "records_retained": 3659,
+          "reranker_enabled": false,
+          "rule_of_five_enabled": false
+        },
+        "reranker_only": {
+          "active_recall": 1.0,
+          "active_recall_loss": 0.0,
+          "active_retained": 88,
+          "ef1": 1.1384032634032635,
+          "posebusters_enabled": false,
+          "records_retained": 3907,
+          "reranker_enabled": true,
+          "rule_of_five_enabled": false
+        },
+        "rule_of_five_and_reranker": {
+          "active_recall": 0.9090909090909091,
+          "active_recall_loss": 0.09090909090909094,
+          "active_retained": 80,
+          "ef1": 2.5222972972972975,
+          "posebusters_enabled": false,
+          "records_retained": 3733,
+          "reranker_enabled": true,
+          "rule_of_five_enabled": true
+        },
+        "rule_of_five_only": {
+          "active_recall": 0.9090909090909091,
+          "active_recall_loss": 0.09090909090909094,
+          "active_retained": 80,
+          "ef1": 2.5222972972972975,
+          "posebusters_enabled": false,
+          "records_retained": 3733,
+          "reranker_enabled": false,
+          "rule_of_five_enabled": true
+        }
+      },
+      "filter_note": "Rule of Five \ubc0f PoseBusters\ub294 \ud3c9\uac00\uc6a9 \ud734\ub9ac\uc2a4\ud2f1\uc774\uba70 \ub3c4\ud0b9 \ud6a8\ub2a5 \uc8fc\uc7a5\uc73c\ub85c \ud574\uc11d\ud558\uc9c0 \uc54a\uc2b5\ub2c8\ub2e4.",
+      "model": {
+        "l2": 0.01,
+        "learning_rate": 0.05,
+        "optimizer": "deterministic_fixed_step_gradient_descent",
+        "standardization_fit_on": "TP53",
+        "steps": 2500,
+        "type": "logistic_regression"
+      },
+      "population": {
+        "test_completed_active": 88,
+        "test_completed_docking": 3907,
+        "train_completed_active": 64,
+        "train_completed_docking": 3409
+      },
+      "target_split": "TP53->ESR_antago",
+      "test_target": "ESR_antago",
+      "train_target": "TP53"
+    }
+  },
+  "filter_note": "Rule of Five \ubc0f PoseBusters\ub294 \ud3c9\uac00\uc6a9 \ud734\ub9ac\uc2a4\ud2f1\uc774\uba70 \ub3c4\ud0b9 \ud6a8\ub2a5 \uc8fc\uc7a5\uc73c\ub85c \ud574\uc11d\ud558\uc9c0 \uc54a\uc2b5\ub2c8\ub2e4.",
+  "population": {
+    "test_completed_active": 88,
+    "test_completed_docking": 3907,
+    "train_completed_active": 64,
+    "train_completed_docking": 3409
+  },
+  "source_population": {
+    "ESR_antago": {
+      "completed_active": 88,
+      "completed_docking_records": 3907,
+      "completed_inactive": 3819,
+      "failed_or_incomplete_records": 1,
+      "input_records": 3908
+    },
+    "TP53": {
+      "completed_active": 64,
+      "completed_docking_records": 3409,
+      "completed_inactive": 3345,
+      "failed_or_incomplete_records": 0,
+      "input_records": 3409
+    }
+  },
+  "source_runs": {
+    "ESR_antago": "/tmp/dockseal_stage5_runs/esr_antago_full",
+    "TP53": "/tmp/dockseal_stage5_runs/tp53_full"
+  },
+  "target_split": "TP53->ESR_antago",
+  "target_splits": [
+    "TP53->ESR_antago",
+    "ESR_antago->TP53"
+  ]
+}

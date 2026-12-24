@@ -53,8 +53,12 @@ def verify_run_artifacts(run_dir: Path) -> dict[str, Any]:
     hashes = manifest.get("artifact_sha256")
     if not isinstance(hashes, dict):
         raise RunVerificationError("Manifest must record artifact_sha256")
-    for name in ("ligand_result.jsonl", "errors.jsonl", "benchmark_report.json"):
-        expected = hashes.get(name)
+    required_artifacts = {"ligand_result.jsonl", "errors.jsonl", "benchmark_report.json"}
+    if not required_artifacts.issubset(hashes):
+        raise RunVerificationError("Manifest is missing a required artifact hash")
+    for name, expected in hashes.items():
+        if not isinstance(name, str) or Path(name).name != name or name in (".", ".."):
+            raise RunVerificationError("Artifact names must be safe run-directory filenames")
         try:
             actual = sha256_file(run_dir / name)
         except OSError as error:
@@ -64,6 +68,8 @@ def verify_run_artifacts(run_dir: Path) -> dict[str, Any]:
     rows = _json_lines(run_dir / "ligand_result.jsonl")
     _json_lines(run_dir / "errors.jsonl")
     _json_object(run_dir / "benchmark_report.json")
+    if "stage6_execution.json" in hashes:
+        _json_object(run_dir / "stage6_execution.json")
     counts = manifest.get("counts")
     if not isinstance(counts, dict):
         raise RunVerificationError("Manifest counts must be an object")

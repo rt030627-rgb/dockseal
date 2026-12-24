@@ -1,25 +1,38 @@
-"""Serial, fail-closed benchmark execution for explicitly allowlisted targets."""
+"""Fail-closed benchmark execution for explicitly allowlisted targets."""
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
-import time
-from dataclasses import asdict
+import re
 from pathlib import Path
 from typing import Any
 
-from dockseal.docking import DockingConfig, DockingError, dock_ligand, validate_box_sanity
+from dockseal.docking import validate_box_sanity
 from dockseal.environment import verify_locked_environment
-from dockseal.exit_codes import FailureReason
 from dockseal.logging_io import assert_conservation, process_exit_code
 from dockseal.manifest import build_manifest, environment_info
 from dockseal.metrics import calculate_metrics
-from dockseal.posebusters_gate import run_posebusters
-from dockseal.prep import PreparationError, prepare_ligand, rdkit_seed
+from dockseal.pool import canonical_box_hash, iter_worker_results
 from dockseal.security import ConfigurationError
 from dockseal.storage import SQLiteWriter
 from dockseal.verification import sha256_file
+
+_ALLOWED_OUTPUT_NAMES = {
+    ".dockseal_cache",
+    ".dockseal_workers",
+    "poses",
+    "results.sqlite",
+    "results.sqlite-shm",
+    "results.sqlite-wal",
+    "ligand_result.jsonl",
+    "errors.jsonl",
+    "benchmark_report.json",
+    "run_manifest.json",
+    "stage6_execution.json",
+}
+_POSE_NAME = re.compile(r"ligand_[0-9]{5}\.(?:sdf|pdbqt)\Z")
 
 
 def _write_json(path: Path, value: Any) -> None:
@@ -85,27 +98,111 @@ def _receptor_atoms(path: Path) -> list[tuple[float, float, float]]:
     return points
 
 
-def _post_dock_sanity(sdf: str, receptor_atoms: list[tuple[float, float, float]], center: tuple[float, ...], size: tuple[float, ...]) -> tuple[bool, float, float]:
+def _post_dock_sanity(
+    sdf: str,
+    receptor_atoms: list[tuple[float, float, float]],
+    center: tuple[float, ...],
+    size: tuple[float, ...],
+) -> tuple[bool, float, float]:
     from rdkit import Chem
+
     molecule = Chem.MolFromMolBlock(sdf.split("$$$$")[0], removeHs=False)
     if molecule is None or not molecule.GetNumConformers():
         raise ValueError("Cannot parse docked SDF for pocket sanity")
     conformer = molecule.GetConformer()
-    coords = [tuple(conformer.GetAtomPosition(atom.GetIdx())) for atom in molecule.GetAtoms() if atom.GetAtomicNum() > 1]
+    coords = [
+        tuple(conformer.GetAtomPosition(atom.GetIdx()))
+        for atom in molecule.GetAtoms()
+        if atom.GetAtomicNum() > 1
+    ]
     if not coords:
         raise ValueError("Docked molecule has no heavy atoms")
     centroid = tuple(sum(point[i] for point in coords) / len(coords) for i in range(3))
     distance_to_center = math.dist(centroid, center)
     min_distance = min(math.dist(point, receptor) for point in coords for receptor in receptor_atoms)
     boundary_fraction = sum(
-        any(abs(point[i] - center[i]) >= size[i] / 2 - 1.0 for i in range(3))
-        for point in coords
+        any(abs(point[i] - center[i]) >= size[i] / 2 - 1.0 for i in range(3)) for point in coords
     ) / len(coords)
     return min_distance <= 6.0 and boundary_fraction <= 0.2, distance_to_center, min_distance
 
 
-def run_pipeline(config: dict[str, Any], target: dict[str, Any], output: Path, cpu: int) -> int:
-    """Execute only the configured, digest-verified receptor bound to target."""
+def _check_output_directory(output: Path, resume: bool) -> None:
+    if output.exists() and not output.is_dir():
+        raise ConfigurationError(f"Output path is not a directory: {output}")
+    if not output.exists():
+        return
+    entries = list(output.iterdir())
+    if entries and not resume:
+        raise ConfigurationError(f"Output directory is not empty: {output}")
+    if resume:
+        unexpected = sorted(path.name for path in entries if path.name not in _ALLOWED_OUTPUT_NAMES)
+        if unexpected:
+            raise ConfigurationError(f"Resume output contains unrecognized files: {unexpected}")
+        pose_dir = output / "poses"
+        if pose_dir.exists():
+            if not pose_dir.is_dir():
+                raise ConfigurationError("Resume poses path must be a directory")
+            for path in pose_dir.iterdir():
+                if path.is_dir() or not _POSE_NAME.fullmatch(path.name):
+                    raise ConfigurationError(f"Resume poses contains an unrecognized item: {path.name}")
+
+
+def _prepare_output(output: Path, resume: bool) -> Path:
+    output.mkdir(parents=True, exist_ok=True)
+    pose_dir = output / "poses"
+    if pose_dir.exists() and resume:
+        for path in pose_dir.iterdir():
+            if path.is_file():
+                path.unlink()
+    pose_dir.mkdir(exist_ok=True)
+    if resume:
+        for name in ("ligand_result.jsonl", "errors.jsonl", "benchmark_report.json", "run_manifest.json", "stage6_execution.json"):
+            path = output / name
+            if path.exists():
+                path.unlink()
+    return pose_dir
+
+
+def _input_signature(
+    *,
+    target_id: str,
+    input_hashes: dict[str, Any],
+    global_seed: int,
+    cpu: int,
+    exhaustiveness: int,
+    n_poses: int,
+    target_box: dict[str, tuple[float, ...]],
+    platform_arch: str,
+) -> str:
+    signature_fields = {
+        "allowlist_id": "academic-safe-targets-v1",
+        "target_id": target_id,
+        "inputs": input_hashes,
+        "global_seed": global_seed,
+        "vina_cpu_per_worker": cpu,
+        "vina_exhaustiveness": exhaustiveness,
+        "vina_num_modes": n_poses,
+        "target_box": target_box,
+        "platform_arch": platform_arch,
+    }
+    encoded = json.dumps(signature_fields, sort_keys=True, separators=(",", ":"), allow_nan=False)
+    return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+
+
+def run_pipeline(
+    config: dict[str, Any],
+    target: dict[str, Any],
+    output: Path,
+    cpu: int,
+    workers: int = 1,
+    resume: bool = False,
+) -> int:
+    """Execute the configured allowlisted receptor with parallel workers and a parent writer."""
+    if isinstance(cpu, bool) or not isinstance(cpu, int) or cpu < 1:
+        raise ConfigurationError("--cpu must be a positive integer")
+    if isinstance(workers, bool) or not isinstance(workers, int) or workers < 1:
+        raise ConfigurationError("--workers must be a positive integer")
+    _check_output_directory(output, resume)
     root = Path(__file__).resolve().parents[2]
     versions = verify_locked_environment(root)
     try:
@@ -140,12 +237,15 @@ def run_pipeline(config: dict[str, Any], target: dict[str, Any], output: Path, c
             raise ValueError("target box must contain finite 3D coordinates")
         if any(x <= 0 for x in size):
             raise ValueError("target box dimensions must be positive")
+        if not math.isfinite(timeout) or timeout <= 0 or exhaustiveness < 1 or n_poses < 1:
+            raise ValueError("timeout_seconds, exhaustiveness, and num_modes must be positive")
         for path, key in ((receptor_pdb, "receptor_pdb_sha256"), (receptor_pdbqt, "receptor_pdbqt_sha256")):
             if sha256_file(path) != target[key]:
                 raise ValueError(f"{key} does not match the allowlisted structure")
         dataset_manifest_sha256 = sha256_file(dataset_manifest_path) if dataset_manifest_path is not None else None
     except (OSError, KeyError, TypeError, ValueError) as error:
         raise ConfigurationError(f"Invalid benchmark configuration: {error}") from error
+
     records = _ligands(ligand_path, expected_count)
     input_actives = sum(record["active"] is True for record in records)
     input_inactives = len(records) - input_actives
@@ -155,79 +255,186 @@ def run_pipeline(config: dict[str, Any], target: dict[str, Any], output: Path, c
         raise ConfigurationError(f"Expected {expected_inactive_count} inactive ligands, found {input_inactives}")
     receptor_atoms = _receptor_atoms(receptor_pdb)
     validate_box_sanity(receptor_atoms, center, minimum_heavy_atoms=10)
-    if output.exists() and any(output.iterdir()):
-        raise ConfigurationError(f"Output directory is not empty: {output}")
-    output.mkdir(parents=True, exist_ok=True)
-    pose_dir = output / "poses"
-    pose_dir.mkdir()
-    results: list[dict[str, Any]] = []
-    errors: list[dict[str, Any]] = []
-    counts = {"input_ligands": len(records), "input_actives": input_actives, "input_inactives": input_inactives, "prep_succeeded": 0, "prep_failed": 0, "dock_succeeded": 0, "dock_failed": 0, "posebusters_failed": 0}
-    for index, source in enumerate(records, 1):
-        ligand_id = source["ligand_id"]
-        result: dict[str, Any] = {"ligand_id": ligand_id, "input_smiles": source["smiles"], "active": source["active"]}
-        failure: tuple[str, str] | None = None
-        try:
-            prepared = prepare_ligand(ligand_id, source["smiles"], global_seed)
-        except PreparationError as error:
-            counts["prep_failed"] += 1
-            failure = (error.reason.value, str(error))
-        else:
-            counts["prep_succeeded"] += 1
-            result.update({"canonical_smiles": prepared.canonical_neutral_smiles, "protonated_smiles": prepared.protonated_ph74_smiles, "descriptors": asdict(prepared.descriptors), "derived_seed": prepared.derived_seed, "rdkit_seed": prepared.rdkit_seed})
-            dock_config = DockingConfig(receptor_pdbqt=receptor_pdbqt, center=center, box_size=size, cpu=cpu, seed=rdkit_seed(prepared.derived_seed) or 1, exhaustiveness=exhaustiveness, n_poses=n_poses, timeout_seconds=timeout)
-            start = time.monotonic()
-            try:
-                docked = dock_ligand(prepared.pdbqt, dock_config)
-            except DockingError as error:
-                counts["dock_failed"] += 1
-                reason = error.reason.value if error.reason.value in (FailureReason.DOCKING_TIMEOUT.value, FailureReason.DOCKING_EMPTY_OUTPUT.value) else FailureReason.DOCKING_EMPTY_OUTPUT.value
-                failure = (reason, str(error))
-            else:
-                counts["dock_succeeded"] += 1
-                stem = f"ligand_{index:05d}"
-                sdf_path = pose_dir / f"{stem}.sdf"
-                sdf_path.write_text(docked.docked_sdf, encoding="utf-8")
-                (pose_dir / f"{stem}.pdbqt").write_text(docked.docked_pdbqt, encoding="utf-8")
-                sane, center_distance, receptor_distance = _post_dock_sanity(docked.docked_sdf, receptor_atoms, center, size)
-                pose = run_posebusters(sdf_path, receptor_pdb)
-                warnings: list[str] = []
-                if not sane:
-                    warnings.append(FailureReason.POCKET_SANITY_FAILED.value)
-                if pose.passed is not True:
-                    counts["posebusters_failed"] += 1
-                    warnings.append(FailureReason.POSEBUSTERS_FAILED.value)
-                result["docking"] = {"best_affinity_kcal_mol": docked.energy, "vina_result_remark": docked.vina_result_remark, "ligand_efficiency_kcal_mol_ha": docked.energy / prepared.descriptors.heavy_atoms, "cpu_threads": cpu, "vina_seed": dock_config.seed, "pocket_distance_to_center_A": center_distance, "receptor_min_distance_A": receptor_distance, "posebusters_passed": pose.passed, "posebusters_checks": pose.checks, "runtime_sec": time.monotonic() - start}
-                result["warnings"] = warnings
-                result["record_status"] = "OK" if not warnings else "OK_FLAGGED"
-                result["failure_reason"] = warnings[0] if warnings else None
-                for warning in warnings:
-                    errors.append({"ligand_id": ligand_id, "failure_reason": warning, "message": pose.error if warning == FailureReason.POSEBUSTERS_FAILED.value and pose.error else warning})
-        if failure is not None:
-            result.update({"record_status": "FAILED", "failure_reason": failure[0]})
-            errors.append({"ligand_id": ligand_id, "failure_reason": failure[0], "message": failure[1]})
-        results.append(result)
-        print(f"Completed ligand {index}/{len(records)}: {ligand_id} {result['record_status']}", flush=True)
-    assert_conservation(counts["input_ligands"], counts["prep_succeeded"], counts["prep_failed"], counts["dock_succeeded"], counts["dock_failed"])
-    scored = [row for row in results if row.get("record_status") == "OK"]
-    benchmark = calculate_metrics(scored, known_active_ligand_id=known_active_ligand_id)
-    benchmark["population"].update({"input_n": len(records), "input_actives": input_actives, "input_inactives": input_inactives, "ranking_eligible_actives": sum(row["active"] is True for row in scored), "ef1_cutoff_rule": ef1_cutoff_rule})
-    benchmark["exclusions"] = {"all_input": len(records), "ranking_eligible": len(scored), "rule": "exclude failed preparation/docking, failed PoseBusters, and pocket-sanity warnings"}
-    _write_jsonl(output / "ligand_result.jsonl", results)
-    _write_jsonl(output / "errors.jsonl", errors)
-    _write_json(output / "benchmark_report.json", benchmark)
+
     environment = environment_info()
     environment["installed_versions"] = versions
-    input_hashes = {"ligands_sha256": sha256_file(ligand_path), "receptor_sha256": sha256_file(receptor_pdb), "receptor_pdbqt_sha256": sha256_file(receptor_pdbqt), "pocket_box": {"center": center, "size": size}}
+    platform_arch = environment["platform_arch"]
+    input_hashes: dict[str, Any] = {
+        "ligands_sha256": sha256_file(ligand_path),
+        "receptor_sha256": sha256_file(receptor_pdb),
+        "receptor_pdbqt_sha256": sha256_file(receptor_pdbqt),
+        "pocket_box": {"center": center, "size": size},
+    }
     if dataset_manifest_sha256 is not None:
         input_hashes["dataset_manifest_sha256"] = dataset_manifest_sha256
-    manifest = build_manifest(run_id=run_id, target_id=config["target_id"], allowlist_id="academic-safe-targets-v1", input_hashes=input_hashes, environment=environment, determinism={"global_seed": global_seed, "vina_cpu_per_worker": cpu, "vina_exhaustiveness": exhaustiveness, "vina_num_modes": n_poses, "score_rounding_decimals": 2, "ef1_cutoff_rule": ef1_cutoff_rule}, counts=counts)
-    manifest["artifact_sha256"] = {name: sha256_file(output / name) for name in ("ligand_result.jsonl", "errors.jsonl", "benchmark_report.json")}
-    _write_json(output / "run_manifest.json", manifest)
-    with SQLiteWriter(output / "results.sqlite") as writer:
-        writer.add_run(manifest["run_id"], manifest["created_at_utc"], manifest)
-        for row in results:
-            writer.add_ligand(manifest["run_id"], row["ligand_id"], row["record_status"], row, row["failure_reason"])
-        for row in errors:
-            writer.add_error(manifest["run_id"], row["failure_reason"], row, row["ligand_id"])
+    signature = _input_signature(
+        target_id=config["target_id"],
+        input_hashes=input_hashes,
+        global_seed=global_seed,
+        cpu=cpu,
+        exhaustiveness=exhaustiveness,
+        n_poses=n_poses,
+        target_box={"center": center, "size": size},
+        platform_arch=platform_arch,
+    )
+    counts = {
+        "input_ligands": len(records),
+        "input_actives": input_actives,
+        "input_inactives": input_inactives,
+        "prep_succeeded": 0,
+        "prep_failed": 0,
+        "dock_succeeded": 0,
+        "dock_failed": 0,
+        "posebusters_failed": 0,
+    }
+    manifest = build_manifest(
+        run_id=run_id,
+        target_id=config["target_id"],
+        allowlist_id="academic-safe-targets-v1",
+        input_hashes=input_hashes,
+        environment=environment,
+        determinism={
+            "global_seed": global_seed,
+            "vina_cpu_per_worker": cpu,
+            "vina_exhaustiveness": exhaustiveness,
+            "vina_num_modes": n_poses,
+            "score_rounding_decimals": 2,
+            "ef1_cutoff_rule": ef1_cutoff_rule,
+            "parallel_workers": workers,
+        },
+        counts=counts,
+    )
+    manifest["stage6_input_signature"] = signature
+    cache_root = output / ".dockseal_cache"
+    worker_tmp_root = output / ".dockseal_workers"
+    box_hash = canonical_box_hash(center, size)
+    receptor_hash = sha256_file(receptor_pdbqt)
+    tasks = [
+        {
+            "index": index,
+            "source": source,
+            "global_seed": global_seed,
+            "cpu": cpu,
+            "center": center,
+            "size": size,
+            "receptor_pdb": str(receptor_pdb),
+            "receptor_pdbqt": str(receptor_pdbqt),
+            "receptor_atoms": receptor_atoms,
+            "box_hash": box_hash,
+            "receptor_hash": receptor_hash,
+            "vina_version": versions["vina"],
+            "platform_arch": platform_arch,
+            "cache_root": str(cache_root),
+            "worker_tmp_root": str(worker_tmp_root),
+            "exhaustiveness": exhaustiveness,
+            "n_poses": n_poses,
+            "timeout": timeout,
+        }
+        for index, source in enumerate(records, 1)
+    ]
+
+    if not resume:
+        pose_dir = _prepare_output(output, resume=False)
+    else:
+        pose_dir = None
+    results: list[dict[str, Any] | None] = [None] * len(records)
+    indexed_errors: list[tuple[int, int, dict[str, Any]]] = []
+    cache_hits = 0
+    cache_misses = 0
+    database_path = output / "results.sqlite"
+    with SQLiteWriter(database_path) as writer:
+        previous_run_ids = writer.list_run_ids()
+        previous_manifest = writer.get_run_manifest(run_id)
+        if previous_run_ids and not resume and previous_run_ids:
+            raise ConfigurationError("Output database already contains a run; use --resume for the same inputs")
+        if resume and any(existing_id != run_id for existing_id in previous_run_ids):
+            raise ConfigurationError("Resume database contains a different run_id")
+        if resume and previous_manifest is not None:
+            if previous_manifest.get("stage6_input_signature") != signature:
+                raise ConfigurationError("Resume inputs or deterministic settings differ from the stored run")
+        elif resume and previous_run_ids:
+            raise ConfigurationError("Resume database lacks a Stage6 input signature")
+        if resume:
+            pose_dir = _prepare_output(output, resume=True)
+        writer.upsert_run(run_id, manifest["created_at_utc"], manifest)
+        writer.commit()
+
+        if pose_dir is None:
+            raise RuntimeError("Output pose directory was not prepared")
+        for worker_result in iter_worker_results(tasks, workers):
+            index = worker_result["index"]
+            row = worker_result["result"]
+            results[index - 1] = row
+            ligand_id = row["ligand_id"]
+            row_errors = worker_result["errors"]
+            for local_index, error in enumerate(row_errors):
+                indexed_errors.append((index, local_index, error))
+            if worker_result["pose_sdf"] is not None:
+                stem = f"ligand_{index:05d}"
+                (pose_dir / f"{stem}.sdf").write_text(worker_result["pose_sdf"], encoding="utf-8")
+                (pose_dir / f"{stem}.pdbqt").write_text(worker_result["pose_pdbqt"], encoding="utf-8")
+            for key, value in worker_result["counts"].items():
+                counts[key] += value
+            if worker_result["cache_status"] == "hit":
+                cache_hits += 1
+            elif worker_result["cache_status"] == "miss":
+                cache_misses += 1
+            writer.upsert_ligand(run_id, ligand_id, row["record_status"], row, row.get("failure_reason"))
+            writer.replace_ligand_errors(run_id, ligand_id, row_errors)
+            writer.commit()
+            print(f"Completed ligand {index}/{len(records)}: {ligand_id} {row['record_status']}", flush=True)
+
+        final_results = [row for row in results if row is not None]
+        if len(final_results) != len(records):
+            raise RuntimeError("Worker pool did not return every ligand result")
+        assert_conservation(
+            counts["input_ligands"],
+            counts["prep_succeeded"],
+            counts["prep_failed"],
+            counts["dock_succeeded"],
+            counts["dock_failed"],
+        )
+        errors = [error for _, _, error in sorted(indexed_errors, key=lambda item: (item[0], item[1]))]
+        scored = [row for row in final_results if row.get("record_status") == "OK"]
+        benchmark = calculate_metrics(scored, known_active_ligand_id=known_active_ligand_id)
+        benchmark["population"].update(
+            {
+                "input_n": len(records),
+                "input_actives": input_actives,
+                "input_inactives": input_inactives,
+                "ranking_eligible_actives": sum(row["active"] is True for row in scored),
+                "ef1_cutoff_rule": ef1_cutoff_rule,
+            }
+        )
+        benchmark["exclusions"] = {
+            "all_input": len(records),
+            "ranking_eligible": len(scored),
+            "rule": "exclude failed preparation/docking, failed PoseBusters, and pocket-sanity warnings",
+        }
+        cache_attempts = cache_hits + cache_misses
+        execution_report = {
+            "worker_pool": "ProcessPoolExecutor",
+            "workers": workers,
+            "cpu_threads_per_vina_worker": cpu,
+            "resume_requested": resume,
+            "cache_architecture_scope": platform_arch,
+            "cache_attempts": cache_attempts,
+            "cache_hits": cache_hits,
+            "cache_misses": cache_misses,
+            "cache_hit_rate": cache_hits / cache_attempts if cache_attempts else None,
+            "sqlite_writer": "parent_process_only",
+            "worker_tmpdir_scope": "per_worker_and_per_ligand",
+        }
+        _write_jsonl(output / "ligand_result.jsonl", final_results)
+        _write_jsonl(output / "errors.jsonl", errors)
+        _write_json(output / "benchmark_report.json", benchmark)
+        _write_json(output / "stage6_execution.json", execution_report)
+        manifest["counts"] = counts
+        manifest["artifact_sha256"] = {
+            name: sha256_file(output / name)
+            for name in ("ligand_result.jsonl", "errors.jsonl", "benchmark_report.json", "stage6_execution.json")
+        }
+        _write_json(output / "run_manifest.json", manifest)
+        writer.upsert_run(run_id, manifest["created_at_utc"], manifest)
+        writer.commit()
     return int(process_exit_code(counts["input_ligands"], counts["dock_succeeded"]))

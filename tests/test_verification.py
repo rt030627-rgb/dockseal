@@ -52,3 +52,28 @@ def test_verify_rejects_unbalanced_counts(tmp_path: Path) -> None:
     path.write_text(json.dumps(manifest), encoding="utf-8")
     with pytest.raises(RunVerificationError, match="counts do not balance"):
         verify_run_artifacts(tmp_path)
+
+
+def test_verify_checks_declared_stage6_execution_artifact(tmp_path: Path) -> None:
+    make_run(tmp_path)
+    execution_path = tmp_path / "stage6_execution.json"
+    execution_path.write_text('{"cache_hits": 10}\n', encoding="utf-8")
+    manifest_path = tmp_path / "run_manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["artifact_sha256"]["stage6_execution.json"] = sha256_file(execution_path)
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    verify_run_artifacts(tmp_path)
+
+    execution_path.write_text('{"cache_hits": 9}\n', encoding="utf-8")
+    with pytest.raises(RunVerificationError, match="hash mismatch"):
+        verify_run_artifacts(tmp_path)
+
+
+def test_verify_rejects_unsafe_declared_artifact_path(tmp_path: Path) -> None:
+    make_run(tmp_path)
+    manifest_path = tmp_path / "run_manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["artifact_sha256"]["../outside.json"] = "0" * 64
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    with pytest.raises(RunVerificationError, match="safe run-directory filenames"):
+        verify_run_artifacts(tmp_path)

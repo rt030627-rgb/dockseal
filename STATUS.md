@@ -1,9 +1,9 @@
 # DockSeal Execution Status
 
-- Current Stage: Stage 5
-- Active Branch: feat/phase1-mvp
-- Last Verified Commit: 8c16264 (Stage 5 code checkpoint; CI passed)
-- CI Status: GREEN (GitHub Actions run 51565568751 on 8c16264)
+- Current Stage: Stage 6
+- Active Branch: feat/phase2-parallel-rerank
+- Last Verified Commit: 3acad83 (Stage 5 status checkpoint; CI passed)
+- CI Status: PENDING (Stage 6 checkpoint awaiting GitHub Actions)
 - Blocking Gate: NONE
 - Score Rounding Decimals: 2 (verified: all 50 Vina REMARK values use 3 decimal places)
 
@@ -18,6 +18,11 @@
 - [ ] Stage 7: Release Hygiene & Post-1 Evidence Pack
 
 ## Open Notes / Decisions
+- Stage 6 ablation is pre-registered to use the published zero-violation Rule of Five as a target-independent evaluation filter: MW <= 500 Da, HBD <= 5, HBA <= 10, and calculated LogP <= 5. Sources: Lipinski et al. (1997), https://pubmed.ncbi.nlm.nih.gov/11259830/ ; Benet et al. (2016), https://pmc.ncbi.nlm.nih.gov/articles/PMC4910824/ . This is an absorption/permeation-risk heuristic, not a docking-efficacy claim. Active-recall loss is 1 minus the active count retained divided by active count in the completed-docking baseline; failed preparation/docking rows are outside this ablation denominator.
+- Stage 6 workers=2 tiny run `/tmp/runs/tiny_p2_1` passed `dockseal verify`: 50 inputs, 50 preparation successes, 50 docking successes, zero preparation/docking failures, and one PoseBusters exclusion. First-pass cache counters were 0 hits and 50 misses. Same-path `--resume` passed `dockseal verify` with 50 hits, 0 misses, and 100% hit rate.
+- Fresh workers=1 tiny run `/tmp/runs/tiny_p2_1_workers1` passed `dockseal verify`. `dockseal verify-repro --ref /tmp/runs/tiny_p2_1 --cand /tmp/runs/tiny_p2_1_workers1` passed in the same `linux/amd64` environment: 49 eligible ligands, normalized results/errors/report/pose hashes all match, maximum score delta 0 kcal/mol, EF1 delta 0, and top-1 change 0.
+- Full-target split report and JSON: `docs/phase2-evaluation/stage6_report.md` and `docs/phase2-evaluation/stage6_summary.json`. Both directions were evaluated with source-target-only standardization and model fit. All eight PoseBusters x Rule of Five x reranker on/off combinations are reported. Reranker-only EF1 was 1.138403 vs baseline 2.276807 for `TP53->ESR_antago`; both were 4.699908 for `ESR_antago->TP53`. No general reranker gain is claimed.
+- Post-change local validation passed: Ruff, 83 tests, license audit for 17 runtime dependencies, zero silent-exception violations, zero em-dash violations, and `git diff --check`. Stage 6 code checkpoint and CI are pending.
 - Stage 0 validation passed: Ruff, license audit, Markdown em-dash scan, README details markup, and src AST silent-exception scan.
 - Stage 0 checkpoint 7aa4626 was validated and pushed.
 - Stage 1 validated separate process exit codes and eight ligand failure reasons, default-deny security, manifest schema fields, SQLite WAL schema, and conservation checks. Focused core-contract and CLI checks passed.
@@ -39,4 +44,4 @@
 - ESR_antago full run `/tmp/dockseal_stage5_runs/esr_antago_full` passed `dockseal verify` with 3,908 unique rows and 3,907 SDF/PDBQT pose pairs. It contains 88 active and 3,820 inactive inputs; 3,636 are ranking eligible, 271 are flagged, and one preparation failure is recorded. `errors.jsonl` has 285 entries for 272 unique excluded ligand IDs, all present in the result rows. Metrics: EF1 2.4337, EF5 1.6942, ROC-AUC 0.6580, BEDROC alpha 20 0.1305, score/MW Pearson -0.5804, Null-1 MW EF1 0.0, and Null-2 Morgan Tanimoto EF1 0.0. The Hard Stop is cleared because EF1 is greater than 1.0 and greater than Null-2.
 - Final Stage 5 local checks passed: Ruff, 57 tests, license audit for 17 runtime dependencies, zero silent-exception violations, zero Markdown em-dash violations, JSON notebook validation, full-run `dockseal verify`, input/hash/count/pose/error conservation, and `git diff --check`.
 - Run manifests record `linux/amd64`, Python 3.11.16, seed 42, CPU4, exhaustiveness 8, 9 modes, and `container_image_digest=uncontainerized`. The actual ARM64 comparison remains unexecuted; Docker and Podman are unavailable here. `docs/cross-arch-guide.md` and `notebooks/dockseal_colab_cross_check.ipynb` provide the procedure, and no ARM64 result is claimed.
-- Stage 5 checkpoint `8c16264` was pushed to `feat/phase1-mvp`; GitHub Actions run `51565568751` completed Green. Stage 6 entry conditions are satisfied. The next branch is `feat/phase2-parallel-rerank`.
+- Stage 5 code checkpoint `8c16264` passed CI run `51565568751`. Final Stage 5 status checkpoint `3acad83` passed CI run `51565847305`. The Stage 6 branch `feat/phase2-parallel-rerank` was created from `3acad83`; Stage 6 implementation is now in progress.

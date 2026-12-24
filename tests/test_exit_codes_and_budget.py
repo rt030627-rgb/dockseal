@@ -3,6 +3,7 @@ from __future__ import annotations
 import pytest
 
 from dockseal import cli
+from dockseal.cache import CacheCorruptError
 from dockseal.exit_codes import FailureReason, ProcessExitCode
 from dockseal.logging_io import ConservationError, assert_conservation, process_exit_code
 from dockseal.manifest import EnvironmentMismatchError, verify_lockfile_versions
@@ -43,3 +44,21 @@ def test_environment_mismatch_maps_to_process_exit_12(monkeypatch: pytest.Monkey
 
     monkeypatch.setattr(cli, "verify_run_directory", reject_environment)
     assert cli.main(["verify", "--run-dir", "."]) == int(ProcessExitCode.ENVIRONMENT_MISMATCH)
+
+
+def test_run_parser_exposes_workers_and_resume() -> None:
+    args = cli.build_parser().parse_args(
+        ["run", "--config", "configs/tiny.yaml", "--out", "/tmp/run", "--workers", "2", "--resume"]
+    )
+    assert args.workers == 2
+    assert args.resume is True
+
+
+def test_cache_corruption_maps_to_process_exit_50(monkeypatch: pytest.MonkeyPatch) -> None:
+    def reject_cache(*args: object, **kwargs: object) -> int:
+        raise CacheCorruptError("cache checksum mismatch")
+
+    monkeypatch.setattr(cli, "run_preflight", reject_cache)
+    assert cli.main(["run", "--config", "configs/tiny.yaml", "--out", "/tmp/run"]) == int(
+        ProcessExitCode.CACHE_CORRUPT
+    )
