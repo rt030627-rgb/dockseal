@@ -93,6 +93,10 @@ def build_parser() -> argparse.ArgumentParser:
     run_parser.add_argument("--allowlist", type=Path, help="explicit target allowlist JSON path")
     verify_parser = subparsers.add_parser("verify", help="validate a run manifest and artifacts")
     verify_parser.add_argument("--run-dir", required=True, type=Path)
+    export_parser = subparsers.add_parser("export-csv", help="export verified run summaries as CSV and RESULT.md")
+    export_parser.add_argument("--run-dir", required=True, type=Path)
+    export_parser.add_argument("--out", type=Path, help="separate output directory outside the run directory")
+    export_parser.add_argument("--no-bom", action="store_true", help="write UTF-8 CSV without a BOM")
     repro_parser = subparsers.add_parser("verify-repro", help="compare two completed run directories")
     repro_parser.add_argument("--ref", required=True, type=Path)
     repro_parser.add_argument("--cand", required=True, type=Path)
@@ -107,6 +111,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             return run_preflight(args.config, args.out, args.cpu, args.workers, args.resume, args.allowlist)
         if args.command == "verify":
             return verify_run_directory(args.run_dir)
+        if args.command == "export-csv":
+            from dockseal.exporter import export_run
+
+            return export_run(args.run_dir, args.out, no_bom=args.no_bom, verify=verify_run_directory)
         from dockseal.repro import compare_runs
         summary = compare_runs(args.ref, args.cand)
         print(json.dumps(summary, sort_keys=True, indent=2))
