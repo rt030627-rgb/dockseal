@@ -2,8 +2,8 @@
 
 - Current Stage: Stage 7
 - Active Branch: feat/phase2-parallel-rerank
-- Last Verified Commit: 6d3ce7d (Stage 6 code checkpoint; CI passed)
-- CI Status: GREEN (GitHub Actions run 51576961325 on 6d3ce7d)
+- Last Verified Commit: bd6fef6 (Stage 7 implementation; CI passed)
+- CI Status: GREEN (GitHub Actions run 51582560428 on bd6fef6)
 - Blocking Gate: NONE
 - Score Rounding Decimals: 2 (verified: all 50 Vina REMARK values use 3 decimal places)
 
@@ -15,7 +15,7 @@
 - [x] Stage 4: Determinism & Thread-Count Experiment
 - [x] Stage 5: Phase 1 Grading (TP53 & ESR_antago)
 - [x] Stage 6: Phase 2 Auto-Gate (Worker Pool, Cache, Reranker)
-- [ ] Stage 7: Release Hygiene & Post-1 Evidence Pack
+- [x] Stage 7: Release Hygiene & Post-1 Evidence Pack
 
 ## Open Notes / Decisions
 - Stage 6 ablation is pre-registered to use the published zero-violation Rule of Five as a target-independent evaluation filter: MW <= 500 Da, HBD <= 5, HBA <= 10, and calculated LogP <= 5. Sources: Lipinski et al. (1997), https://pubmed.ncbi.nlm.nih.gov/11259830/ ; Benet et al. (2016), https://pmc.ncbi.nlm.nih.gov/articles/PMC4910824/ . This is an absorption/permeation-risk heuristic, not a docking-efficacy claim. Active-recall loss is 1 minus the active count retained divided by active count in the completed-docking baseline; failed preparation/docking rows are outside this ablation denominator.
@@ -23,6 +23,9 @@
 - Fresh workers=1 tiny run `/tmp/runs/tiny_p2_1_workers1` passed `dockseal verify`. `dockseal verify-repro --ref /tmp/runs/tiny_p2_1 --cand /tmp/runs/tiny_p2_1_workers1` passed in the same `linux/amd64` environment: 49 eligible ligands, normalized results/errors/report/pose hashes all match, maximum score delta 0 kcal/mol, EF1 delta 0, and top-1 change 0.
 - Full-target split report and JSON: `docs/phase2-evaluation/stage6_report.md` and `docs/phase2-evaluation/stage6_summary.json`. Both directions were evaluated with source-target-only standardization and model fit. All eight PoseBusters x Rule of Five x reranker on/off combinations are reported. Reranker-only EF1 was 1.138403 vs baseline 2.276807 for `TP53->ESR_antago`; both were 4.699908 for `ESR_antago->TP53`. No general reranker gain is claimed.
 - Post-change local validation passed: Ruff, 83 tests, license audit for 17 runtime dependencies, zero silent-exception violations, zero em-dash violations, and `git diff --check`. Stage 6 code checkpoint `6d3ce7d` passed GitHub Actions run `51576961325`; Stage 6 is closed and Stage 7 is active.
+- Stage 7 evidence pack `docs/post1-evidence.md` classifies six claims as confirmed (#1, #4, #8, #9, #11, #12) and six as unverified (#2, #3, #5, #6, #7, #10). It records the Stage 2 CI log and the Stage 4 and Stage 5 artifact paths.
+- Stage 7 gates passed on Python 3.11.16: Ruff, 83 tests, audit of 17 runtime dependencies, zero silent-exception findings, zero em-dash findings, and `git diff --check`. Code commit `bd6fef6` passed GitHub Actions run `51582560428`.
+- Four-worker `make demo-tiny` used one Vina CPU thread per worker and completed in 583 seconds. All 50 preparations and dockings succeeded, one ligand was excluded by PoseBusters, and `dockseal verify` passed. Output: `/tmp/dockseal-demo-tiny.Pg8Zgz`; gate log: `/tmp/dockseal_stage7_gates_final.log`.
 - Stage 0 validation passed: Ruff, license audit, Markdown em-dash scan, README details markup, and src AST silent-exception scan.
 - Stage 0 checkpoint 7aa4626 was validated and pushed.
 - Stage 1 validated separate process exit codes and eight ligand failure reasons, default-deny security, manifest schema fields, SQLite WAL schema, and conservation checks. Focused core-contract and CLI checks passed.
