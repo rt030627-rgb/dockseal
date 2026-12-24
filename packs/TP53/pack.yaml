@@ -1,0 +1,30 @@
+schema_version: 1.0.0
+pins:
+  target_id: TP53
+  pdb_id: 6GGC
+  chain: A
+  box_center:
+  - 91.083043
+  - 95.127174
+  - -43.776304
+  box_size:
+  - 20.0
+  - 20.0
+  - 20.0
+  receptor_sha256: 6c00f442c478148944f4efe242ae3b5573d5a42d707dfa94ea001cb967b09f1a
+  receptor_pdb_sha256: 009e752206d0c6dd12c2b6d2933d85f324ac33d659aff1addb620b5fdd265d6a
+  receptor_pdbqt_sha256: 6c00f442c478148944f4efe242ae3b5573d5a42d707dfa94ea001cb967b09f1a
+  dataset_sha256: 824b6c6db21490331c3c9d5dee9dc05611247f533724c7c5cbea5855b40c7444
+  dataset_manifest_sha256s: []
+  pack_sha256: 2501500cbb14073976b164f355e46a056d952c1e78b8b3261341b6d3ce7ff95d
+files:
+  ligands: ../../data/stage5/TP53/ligands.jsonl
+  receptor_pdb: ../../data/stage5_targets/TP53/receptor_chainA.pdb
+  receptor_pdbqt: ../../data/stage5_targets/TP53/receptor.pdbqt
+run:
+  run_id: tp53_full
+  global_seed: 42
+  timeout_seconds: 300
+  exhaustiveness: 8
+  num_modes: 9
+  ef1_cutoff_rule: floor

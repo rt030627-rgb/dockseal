@@ -1,0 +1,15 @@
+target_id: TP53
+run_id: tp53_full
+global_seed: 42
+ligand_count: 3409
+active_count: 64
+inactive_count: 3345
+ef1_cutoff_rule: floor
+timeout_seconds: 300
+exhaustiveness: 8
+num_modes: 9
+files:
+  ligands: data/stage5/TP53/ligands.jsonl
+  dataset_manifest: data/stage5/TP53/source_manifest.json
+  receptor_pdb: data/stage5_targets/TP53/receptor_chainA.pdb
+  receptor_pdbqt: data/stage5_targets/TP53/receptor.pdbqt

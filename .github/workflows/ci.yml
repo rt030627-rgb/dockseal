@@ -1,0 +1,39 @@
+name: DockSeal CI
+
+on:
+  push:
+    branches:
+      - main
+      - "feat/**"
+  pull_request:
+    branches:
+      - main
+      - "feat/**"
+
+permissions:
+  contents: read
+
+jobs:
+  quality-and-safety:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v6
+      - name: Sync locked environment
+        run: uv sync --locked
+      - name: Ruff
+        run: uv run --locked ruff check .
+      - name: Unit tests
+        run: uv run --locked pytest -q
+      - name: Silent-exception AST scan
+        run: uv run --locked python scripts/check_no_silent_except.py src/ scripts/ tests/
+      - name: Markdown character scan
+        run: uv run --locked python scripts/check_no_emdash.py
+      - name: Core dependency license audit
+        run: uv run --locked python scripts/audit_licenses.py

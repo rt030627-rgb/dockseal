@@ -1,0 +1,15 @@
+target_id: ESR_antago
+run_id: esr_antago_full
+global_seed: 42
+ligand_count: 3908
+active_count: 88
+inactive_count: 3820
+ef1_cutoff_rule: floor
+timeout_seconds: 300
+exhaustiveness: 8
+num_modes: 9
+files:
+  ligands: data/stage5/ESR_antago/ligands.jsonl
+  dataset_manifest: data/stage5/ESR_antago/source_manifest.json
+  receptor_pdb: data/stage5_targets/ESR_antago/receptor_chainA.pdb
+  receptor_pdbqt: data/stage5_targets/ESR_antago/receptor.pdbqt

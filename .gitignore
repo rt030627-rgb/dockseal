@@ -221,3 +221,18 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# DockSeal data and run outputs
+data/
+artifacts/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.pdbqt
+*.smi
+*.sdf
+*.pdb
+*.jsonl
+poses/
+.dockseal_cache/
+.cache/
