@@ -1,9 +1,9 @@
 # DockSeal Execution Status
 
-- Current Stage: Stage 6
+- Current Stage: Stage 7
 - Active Branch: feat/phase2-parallel-rerank
-- Last Verified Commit: 3acad83 (Stage 5 status checkpoint; CI passed)
-- CI Status: PENDING (Stage 6 checkpoint awaiting GitHub Actions)
+- Last Verified Commit: 6d3ce7d (Stage 6 code checkpoint; CI passed)
+- CI Status: GREEN (GitHub Actions run 51576961325 on 6d3ce7d)
 - Blocking Gate: NONE
 - Score Rounding Decimals: 2 (verified: all 50 Vina REMARK values use 3 decimal places)
 
@@ -14,7 +14,7 @@
 - [x] Stage 3: Environment Pinning & Tiny Vertical Slice
 - [x] Stage 4: Determinism & Thread-Count Experiment
 - [x] Stage 5: Phase 1 Grading (TP53 & ESR_antago)
-- [ ] Stage 6: Phase 2 Auto-Gate (Worker Pool, Cache, Reranker)
+- [x] Stage 6: Phase 2 Auto-Gate (Worker Pool, Cache, Reranker)
 - [ ] Stage 7: Release Hygiene & Post-1 Evidence Pack
 
 ## Open Notes / Decisions
@@ -22,7 +22,7 @@
 - Stage 6 workers=2 tiny run `/tmp/runs/tiny_p2_1` passed `dockseal verify`: 50 inputs, 50 preparation successes, 50 docking successes, zero preparation/docking failures, and one PoseBusters exclusion. First-pass cache counters were 0 hits and 50 misses. Same-path `--resume` passed `dockseal verify` with 50 hits, 0 misses, and 100% hit rate.
 - Fresh workers=1 tiny run `/tmp/runs/tiny_p2_1_workers1` passed `dockseal verify`. `dockseal verify-repro --ref /tmp/runs/tiny_p2_1 --cand /tmp/runs/tiny_p2_1_workers1` passed in the same `linux/amd64` environment: 49 eligible ligands, normalized results/errors/report/pose hashes all match, maximum score delta 0 kcal/mol, EF1 delta 0, and top-1 change 0.
 - Full-target split report and JSON: `docs/phase2-evaluation/stage6_report.md` and `docs/phase2-evaluation/stage6_summary.json`. Both directions were evaluated with source-target-only standardization and model fit. All eight PoseBusters x Rule of Five x reranker on/off combinations are reported. Reranker-only EF1 was 1.138403 vs baseline 2.276807 for `TP53->ESR_antago`; both were 4.699908 for `ESR_antago->TP53`. No general reranker gain is claimed.
-- Post-change local validation passed: Ruff, 83 tests, license audit for 17 runtime dependencies, zero silent-exception violations, zero em-dash violations, and `git diff --check`. Stage 6 code checkpoint and CI are pending.
+- Post-change local validation passed: Ruff, 83 tests, license audit for 17 runtime dependencies, zero silent-exception violations, zero em-dash violations, and `git diff --check`. Stage 6 code checkpoint `6d3ce7d` passed GitHub Actions run `51576961325`; Stage 6 is closed and Stage 7 is active.
 - Stage 0 validation passed: Ruff, license audit, Markdown em-dash scan, README details markup, and src AST silent-exception scan.
 - Stage 0 checkpoint 7aa4626 was validated and pushed.
 - Stage 1 validated separate process exit codes and eight ligand failure reasons, default-deny security, manifest schema fields, SQLite WAL schema, and conservation checks. Focused core-contract and CLI checks passed.
