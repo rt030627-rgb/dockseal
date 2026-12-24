@@ -19,6 +19,7 @@ from dockseal.manifest import (
     ManifestValidationError,
     verify_lockfile_versions,
 )
+from dockseal.packs import authorize_pack, build_run_config, load_pack, verify_pack_input_files
 from dockseal.security import ConfigurationError, SecurityDeniedError, authorize_target
 from dockseal.verification import RunVerificationError, verify_run_artifacts
 
@@ -68,6 +69,29 @@ def run_preflight(
     return run_pipeline(config, target, output, cpu, workers=workers, resume=resume)
 
 
+def run_pack_preflight(
+    pack_dir: Path,
+    output: Path | None = None,
+    cpu: int = 1,
+    workers: int = 1,
+    resume: bool = False,
+    allowlist: Path | None = None,
+) -> int:
+    if output is None:
+        raise ConfigurationError("--out is required for an authorized run")
+    if cpu < 1:
+        raise ConfigurationError("--cpu must be a positive integer")
+    if workers < 1:
+        raise ConfigurationError("--workers must be a positive integer")
+    bundle = load_pack(pack_dir)
+    target = authorize_pack(bundle, allowlist)
+    config = build_run_config(bundle)
+    verify_pack_input_files(bundle, config)
+    from dockseal.pipeline import run_pipeline
+
+    return run_pipeline(config, target, output, cpu, workers=workers, resume=resume)
+
+
 def verify_run_directory(run_dir: Path) -> int:
     from dockseal.environment import verify_locked_environment
 
@@ -85,12 +109,20 @@ def build_parser() -> argparse.ArgumentParser:
     parser = ExitCodeArgumentParser(prog="dockseal", description="Reproducible benchmark pipeline")
     subparsers = parser.add_subparsers(dest="command", required=True)
     run_parser = subparsers.add_parser("run", help="authorize and run a benchmark configuration")
-    run_parser.add_argument("--config", required=True, type=Path)
+    run_input = run_parser.add_mutually_exclusive_group(required=True)
+    run_input.add_argument("--config", type=Path)
+    run_input.add_argument("--pack", type=Path, help="directory containing a validated target pack")
     run_parser.add_argument("--out", type=Path)
     run_parser.add_argument("--cpu", type=int, default=1)
     run_parser.add_argument("--workers", type=int, default=1)
     run_parser.add_argument("--resume", action="store_true")
     run_parser.add_argument("--allowlist", type=Path, help="explicit target allowlist JSON path")
+    pack_parser = subparsers.add_parser("pack", help="inspect a target pack")
+    pack_subparsers = pack_parser.add_subparsers(dest="pack_command", required=True)
+    pack_validate_parser = pack_subparsers.add_parser(
+        "validate", help="check pack schema and hashes without granting execution approval"
+    )
+    pack_validate_parser.add_argument("pack_dir", type=Path)
     verify_parser = subparsers.add_parser("verify", help="validate a run manifest and artifacts")
     verify_parser.add_argument("--run-dir", required=True, type=Path)
     export_parser = subparsers.add_parser("export-csv", help="export verified run summaries as CSV and RESULT.md")
@@ -108,7 +140,18 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         if args.command == "run":
+            if args.pack is not None:
+                return run_pack_preflight(
+                    args.pack, args.out, args.cpu, args.workers, args.resume, args.allowlist
+                )
             return run_preflight(args.config, args.out, args.cpu, args.workers, args.resume, args.allowlist)
+        if args.command == "pack" and args.pack_command == "validate":
+            bundle = load_pack(args.pack_dir)
+            print(
+                f"Pack {bundle.pins['target_id']} passes schema and hash checks; "
+                "execution approval is not established."
+            )
+            return int(ProcessExitCode.OK)
         if args.command == "verify":
             return verify_run_directory(args.run_dir)
         if args.command == "export-csv":

@@ -1,0 +1,44 @@
+{
+  "archive_target_dir": "ESR1_ant",
+  "canonical_cross_label_overlap_count": 0,
+  "combination_rule": "Concatenate the official T and V splits for each label without sampling or filtering.",
+  "dataset": "LIT-PCBA",
+  "expected_counts": {
+    "active": 88,
+    "inactive": 3820,
+    "total": 3908
+  },
+  "ligand_jsonl_path": "data/stage5/ESR_antago/ligands.jsonl",
+  "ligand_jsonl_sha256": "c7366b2496b550460a1fd91abdf4483f1f9a6a74067972bf392dd988e8d8bc7e",
+  "observed_counts": {
+    "active": 88,
+    "inactive": 3820,
+    "total": 3908
+  },
+  "source_archive_sha256": "031703fec8f155a02a7ea0ffc851c0a6e4d57c489756faf9883e8e63a6918ac1",
+  "source_archive_url": "https://drugdesign.unistra.fr/LIT-PCBA/Files/AVE_unbiased.tgz",
+  "source_page_url": "https://drugdesign.unistra.fr/LIT-PCBA/",
+  "split_files": {
+    "ESR1_ant/active_T.smi": {
+      "raw_path": "data/stage5_raw/AVE_unbiased/ESR1_ant/active_T.smi",
+      "rows": 63,
+      "sha256": "1123129381f45e6986190c7855be4a5ddeabe6dda9d88e97dd733cbf0e12a3e5"
+    },
+    "ESR1_ant/active_V.smi": {
+      "raw_path": "data/stage5_raw/AVE_unbiased/ESR1_ant/active_V.smi",
+      "rows": 25,
+      "sha256": "3abf6ea365bd75ae872bf8689effb8989ce68864ff67e2619af87681974c1333"
+    },
+    "ESR1_ant/inactive_T.smi": {
+      "raw_path": "data/stage5_raw/AVE_unbiased/ESR1_ant/inactive_T.smi",
+      "rows": 3026,
+      "sha256": "2cb3d10194d4c4ba502099c0d06ff56ec757baf84cb74d4ce22cd7440cd9927d"
+    },
+    "ESR1_ant/inactive_V.smi": {
+      "raw_path": "data/stage5_raw/AVE_unbiased/ESR1_ant/inactive_V.smi",
+      "rows": 794,
+      "sha256": "025665f8ec4f22d7b42e0f9d2b110316af327309ae954d2134c47e1b85d72668"
+    }
+  },
+  "target_id": "ESR_antago"
+}

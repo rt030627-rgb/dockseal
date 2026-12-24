@@ -1,0 +1,31 @@
+schema_version: 1.0.0
+pins:
+  target_id: ESR_antago
+  pdb_id: 3ERT
+  chain: A
+  box_center:
+  - 31.57455172413793
+  - -1.5903793103448274
+  - 25.599482758620688
+  box_size:
+  - 20.0
+  - 20.0
+  - 20.0
+  receptor_sha256: 68cf52699b2fda8c493919bf1ece9e25b2925ede5a066f198ea2dbcd1bb44b0c
+  receptor_pdb_sha256: f82ed6f6d3d97e40bbe59e6a0c33561759560fb8a543935674729d1972aaff78
+  receptor_pdbqt_sha256: 68cf52699b2fda8c493919bf1ece9e25b2925ede5a066f198ea2dbcd1bb44b0c
+  dataset_sha256: 1f8ca1a5e995dab1f02b3e2b2d8a8e0ecdc32a4686f02b5c1eab3772e9a63210
+  dataset_manifest_sha256s:
+  - 6804d7651c51070e0f19bcb8d47348d56842b4972f4ee1a9d8a4492ad91b7519
+  pack_sha256: 6162ca02220f18ae68508f97407316964abd2218884fcb26ee0c6368f97056f6
+files:
+  ligands: ../../data/stage5/ESR_antago/ligands.jsonl
+  receptor_pdb: ../../data/stage5_targets/ESR_antago/receptor_chainA.pdb
+  receptor_pdbqt: ../../data/stage5_targets/ESR_antago/receptor.pdbqt
+run:
+  run_id: esr_antago_full
+  global_seed: 42
+  timeout_seconds: 300
+  exhaustiveness: 8
+  num_modes: 9
+  ef1_cutoff_rule: floor

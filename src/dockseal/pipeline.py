@@ -61,13 +61,14 @@ def _write_jsonl(path: Path, rows: list[dict[str, Any]]) -> None:
             stream.write(json.dumps(row, sort_keys=True, allow_nan=False) + "\n")
 
 
-def _ligands(path: Path, expected: int) -> list[dict[str, Any]]:
+def _ligands_with_digest(path: Path, expected: int) -> tuple[list[dict[str, Any]], str]:
     try:
-        content = path.read_text(encoding="utf-8")
+        raw = path.read_bytes()
+        content = raw.decode("utf-8")
         records = json.loads(content) if path.suffix == ".json" else [
             json.loads(line) for line in content.splitlines() if line.strip()
         ]
-    except (OSError, json.JSONDecodeError) as error:
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
         raise ConfigurationError(f"Cannot load ligand data: {error}") from error
     if not isinstance(records, list):
         raise ConfigurationError("Ligand data must contain a list of records")
@@ -94,7 +95,12 @@ def _ligands(path: Path, expected: int) -> list[dict[str, Any]]:
             raise ConfigurationError("Ligands require SMILES strings and boolean active labels")
         seen.add(ligand_id)
         normalized_records.append(row)
-    return normalized_records
+    return normalized_records, hashlib.sha256(raw).hexdigest()
+
+
+def _ligands(path: Path, expected: int) -> list[dict[str, Any]]:
+    records, _ = _ligands_with_digest(path, expected)
+    return records
 
 
 def _receptor_atoms(path: Path) -> list[tuple[float, float, float]]:
@@ -269,7 +275,16 @@ def run_pipeline(
     except (OSError, KeyError, TypeError, ValueError) as error:
         raise ConfigurationError(f"Invalid benchmark configuration: {error}") from error
 
-    records = _ligands(ligand_path, expected_count)
+    records, ligands_sha256 = _ligands_with_digest(ligand_path, expected_count)
+    expected_ligands_sha256 = config.get("expected_ligands_sha256")
+    if expected_ligands_sha256 is not None:
+        if (
+            not isinstance(expected_ligands_sha256, str)
+            or re.fullmatch(r"[0-9a-f]{64}", expected_ligands_sha256) is None
+        ):
+            raise ConfigurationError("expected_ligands_sha256 must be a lowercase SHA-256 digest")
+        if ligands_sha256 != expected_ligands_sha256:
+            raise ConfigurationError("Ligand data SHA-256 does not match its pinned dataset manifest")
     input_actives = sum(record["active"] is True for record in records)
     input_inactives = len(records) - input_actives
     if expected_active_count is not None and input_actives != expected_active_count:
@@ -283,7 +298,7 @@ def run_pipeline(
     environment["installed_versions"] = versions
     platform_arch = environment["platform_arch"]
     input_hashes: dict[str, Any] = {
-        "ligands_sha256": sha256_file(ligand_path),
+        "ligands_sha256": ligands_sha256,
         "receptor_sha256": sha256_file(receptor_pdb),
         "receptor_pdbqt_sha256": sha256_file(receptor_pdbqt),
         "allowlist_pack_sha256": target_pack_sha256,

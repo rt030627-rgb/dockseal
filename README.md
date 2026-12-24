@@ -14,7 +14,7 @@ DockSeal은 공개된 구조생물학 자료와 물리 기반 도킹 도구를 �
 - 재개 결과는 불변 세대 디렉터리에 기록한 뒤 단일 활성 포인터로 게시합니다. 분자량 Null-1은 내림차순이며, ROC-AUC도 점수를 소수 둘째 자리로 반올림한 뒤 동점을 비교합니다.
 - 허용 목록은 패키지 리소스에서 읽고, 타겟, 구조, chain, 박스, 수용체 및 데이터셋 digest를 함께 고정합니다.
 
-세부 계약, 측정된 한계, Stage 5 재계산 값은 [Stage H0 문서](docs/stage-h0.md)와 [비원본 Stage 5 영수증](docs/stage5-human-pack-receipt.json)을 참고하세요. 현재 H1, H2, H3는 구현하지 않았습니다.
+세부 계약, 측정된 한계, Stage 5 재계산 값은 [Stage H0 문서](docs/stage-h0.md)와 [비원본 Stage 5 영수증](docs/stage5-human-pack-receipt.json)을 참고하세요. H1의 인간용 export와 H2의 교체형 팩은 구현되었으며, H3 Colab 노트북은 아직 구현하지 않았습니다.
 
 ## 설계 원칙
 
@@ -42,13 +42,19 @@ DockSeal은 공개된 구조생물학 자료와 물리 기반 도킹 도구를 �
 dockseal run --config configs/tiny.yaml --cpu 1 --workers 2 --out /tmp/dockseal-tiny
 dockseal run --config configs/tiny.yaml --cpu 1 --workers 2 --resume --out /tmp/dockseal-tiny
 dockseal verify --run-dir /tmp/dockseal-tiny
+dockseal pack validate packs/TP53
+dockseal run --pack packs/TP53 --cpu 1 --workers 2 --out /tmp/dockseal-tp53
 ```
 
-`scripts/stage6_evaluation.py`는 TP53 학습 후 ESR_antago 평가와 ESR_antago 학습 후 TP53 평가만 허용합니다. 표적 평가 데이터는 피처 표준화나 모델 적합에 사용하지 않습니다. 물리화학 ablation은 출판된 Rule of Five의 0-위반 기준(MW <= 500 Da, HBD <= 5, HBA <= 10, LogP <= 5)을 사용하며, 도킹 효능의 주장으로 해석하지 않습니다. CLI 계약은 `dockseal run`, `dockseal verify`, `dockseal verify-repro`입니다.
+## 교체형 타겟 팩
+
+`packs/<target_id>/`에는 `pack.yaml`, `dataset_manifest.json`, `README.md`를 둡니다. 원본 ligand JSONL, PDB/PDBQT, 포즈, SQLite와 실행 데이터는 팩이나 Git에 넣지 않습니다. `dockseal pack validate <pack_dir>`는 팩 스키마와 내부 해시만 검사하며 실행 승인으로 볼 수 없습니다. `dockseal run --pack <pack_dir>`는 패키지에 번들된 코어 allowlist 또는 명시적 `--allowlist` / `DOCKSEAL_ALLOWLIST`와 타겟, 구조, chain, box, 수용체 및 데이터셋의 전체 핀이 모두 일치하는지 확인한 뒤 실제 입력 파일 해시를 검증하고 기존 pipeline을 실행합니다. allowlist의 current-working-directory fallback은 없습니다. 팩 내부의 `approved` 같은 자기신고 값은 무시됩니다. 새 팩 작성 기준은 [PACK_TEMPLATE.md](PACK_TEMPLATE.md)입니다.
+
+`scripts/stage6_evaluation.py`는 TP53 학습 후 ESR_antago 평가와 ESR_antago 학습 후 TP53 평가만 허용합니다. 표적 평가 데이터는 피처 표준화나 모델 적합에 사용하지 않습니다. 물리화학 ablation은 출판된 Rule of Five의 0-위반 기준(MW <= 500 Da, HBD <= 5, HBA <= 10, LogP <= 5)을 사용하며, 도킹 효능의 주장으로 해석하지 않습니다. CLI 계약은 `dockseal run`, `dockseal pack validate`, `dockseal verify`, `dockseal verify-repro`, `dockseal export-csv`입니다.
 
 ## 책임 있는 사용
 
-허용 목록은 비어 있는 상태에서 시작하며 기본 거부로 동작합니다. 임의의 PDB 파일을 받아 실행하는 기능을 제공하지 않습니다. 병원체, 독소, 통제약물 관련 표적 또는 목적에는 사용하지 않습니다. 세부 원칙은 [RESPONSIBLE_USE.md](RESPONSIBLE_USE.md)를 확인하세요.
+허용 목록은 기본 거부로 동작하며 현재는 핀 검증된 TP53와 ESR_antago 항목만 포함합니다. 임의의 PDB 파일을 받아 실행하는 기능을 제공하지 않습니다. 병원체, 독소, 통제약물 관련 표적 또는 목적에는 사용하지 않습니다. 세부 원칙은 [RESPONSIBLE_USE.md](RESPONSIBLE_USE.md)를 확인하세요.
 
 ## 라이선스
 
