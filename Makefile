@@ -11,6 +11,12 @@ test:
 audit:
 	python3 scripts/audit_licenses.py
 
-# Available after the Stage 3 tiny configuration and pipeline are implemented.
+# Resolve the pinned Python and dependencies from uv.lock. Keep each run in a
+# fresh directory so the demo never deletes or overwrites an existing result.
+# Four single-thread workers keep the fixed tiny workload within the time goal.
 demo-tiny:
-	dockseal run --config configs/tiny.yaml --out /tmp/dockseal_tiny
+	@set -eu; \
+	run_dir="$$(mktemp -d /tmp/dockseal-demo-tiny.XXXXXX)"; \
+	printf 'Demo run directory: %s\n' "$$run_dir"; \
+	uv run --locked dockseal run --config configs/tiny.yaml --cpu 1 --workers 4 --out "$$run_dir"; \
+	uv run --locked dockseal verify --run-dir "$$run_dir"
